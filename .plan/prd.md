@@ -5,7 +5,7 @@
 | Document | Initial product contract |
 | Version | 0.1 |
 | Date | 2026-12-06 |
-| Status | Baseline specified; implementation not started |
+| Status | Approved by the project owner on 2026-12-06; implementation not started |
 | Sources | Project owner's brief and follow-up decisions |
 
 ## 1. Purpose and scope
