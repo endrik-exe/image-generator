@@ -26,7 +26,7 @@
 + `output_path` SHALL be a required nonblank string of at most 1,024 characters and meet [FR-IMG-003](../3-image-generation/FR-IMG-003-Workspace-Output-and-Reporting.md).
 + `model` SHALL be an optional nonblank string of at most 255 characters containing an OpenRouter image model ID. `size` SHALL be an optional nonblank string of at most 50 characters.
 + `quality` SHALL be optional with one of `auto`, `low`, `medium`, `high`, `xhigh`, or `max`. That vocabulary does not guarantee provider support.
-+ `overwrite` SHALL be an optional boolean that defaults to `false`. For compatibility with the GO4Marketing handler, explicit `null` in any optional field SHALL be treated as omission.
++ `overwrite` SHALL be an optional boolean that defaults to `false`. Explicit `null` in any optional field SHALL be treated as omission.
 + The server SHALL reject invalid fields and destinations before the agent or provider runs. It SHALL report tool execution failures with MCP `isError: true`, an actionable explanation, and the destination only when validated. It SHALL NOT expose provider bodies, prompts, base64 data, or credentials in error messages.
 
 #### Scenario: Reject invalid schema values

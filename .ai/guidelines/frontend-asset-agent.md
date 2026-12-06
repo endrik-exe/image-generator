@@ -1,6 +1,6 @@
 # Frontend Asset Agent Guideline
 
-The embedded Rig agent replaces the separate GO4Marketing frontend asset subagent. This is the source for its intended behavior; the Rust implementation should keep a reviewable runtime preamble next to the agent code.
+The embedded Rig agent enriches frontend briefs inside the MCP server, so clients do not need a separate subagent. This guideline defines its behavior; keep a reviewable runtime preamble next to the Rust agent code.
 
 ## Role
 

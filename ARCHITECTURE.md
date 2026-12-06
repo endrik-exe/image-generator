@@ -8,7 +8,7 @@
 
 ## System boundary
 
-The MCP client launches the Rust binary with `--mcp` and sets its working directory to the intended project. RMCP serves stdio only; the process does not listen for network connections. OpenRouter is an outbound HTTPS dependency. Unlike GO4Marketing, which enriches the brief in a separate client-side subagent, this service runs that step inside the MCP tool with Rig.
+The MCP client launches the Rust binary with `--mcp` and sets its working directory to the intended project. RMCP serves stdio only; the process does not listen for network connections. OpenRouter is an outbound HTTPS dependency. The embedded Rig agent enriches the brief inside the MCP tool.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,9 @@ flowchart LR
 
 Parse before loading settings. No arguments or `--help` exits with help; `--config` runs the wizard and exits; `--mcp` resolves settings and the startup root before serving. If no credential is available, fail startup with a redacted message pointing to the wizard or `OPENROUTER_API_KEY`. Never prompt in MCP mode.
 
-Store the two model IDs in per-user application config outside the launched project. Use a platform credential-store adapter for the key (Windows Credential Manager on Windows; select a maintained Rust binding during implementation). Do not fall back to plaintext files. The environment key overrides the saved key for serving only; no automatic persistence. Image-model precedence is explicit tool argument, saved default, then `openai/gpt-image-2`. Thinking-model precedence is saved default, then the built-in tool-capable text model. Field validation and confirmation precede persistence; setup does not validate with a provider call.
+Resolve the current user's home directory with a platform-aware API, then append `.image-generator`. Store both model defaults under that directory. On Windows this is typically `%USERPROFILE%\.image-generator`. Both `--config` and `--mcp` use the same path independently of the workspace root. `--config` creates the directory as needed after confirmation; neither mode falls back to the working directory if the home directory cannot be resolved.
+
+Use a platform credential-store adapter for the key (Windows Credential Manager on Windows; select a maintained Rust binding during implementation). Do not write the key to configuration files or fall back to plaintext. The environment key overrides the saved key for serving only; no automatic persistence. Image-model precedence is explicit tool argument, saved default, then `openai/gpt-image-2`. Thinking-model precedence is saved default, then the built-in tool-capable text model. Field validation and confirmation precede persistence; setup does not validate with a provider call.
 
 ## Generation lifecycle
 

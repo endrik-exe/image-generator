@@ -13,7 +13,16 @@
 
 + `--config` SHALL use `inquire` to collect or replace the OpenRouter API key, independently edit the default thinking and image model IDs, and confirm the changes before saving. It SHALL NOT display the entered or stored key.
 + The wizard SHALL show effective model defaults and let users keep stored values. It SHALL validate changed fields locally: a replacement key must be nonblank and each model ID must be a nonblank OpenRouter model slug; it SHALL NOT require a provider call. Changes SHALL NOT be persisted on cancellation or terminal failure before confirmation.
-+ The key SHALL be saved in per-user secure credential storage; model settings SHALL be stored in per-user application config outside the client project. If secure persistence is unavailable, the wizard SHALL report the failure without falling back to plaintext. Without an interactive terminal, it SHALL fail with guidance instead of hanging.
+- The key SHALL be saved in per-user secure credential storage; model settings SHALL be stored in per-user application config outside the client project. If secure persistence is unavailable, the wizard SHALL report the failure without falling back to plaintext. Without an interactive terminal, it SHALL fail with guidance instead of hanging.
++ The key SHALL be saved in per-user secure credential storage, separate from the configuration files. If secure persistence is unavailable, the wizard SHALL report the failure without falling back to plaintext. Without an interactive terminal, it SHALL fail with guidance instead of hanging.
++ The wizard SHALL save non-secret settings in the `.image-generator` directory under the current user's resolved home directory (`~/.image-generator/`), creating it as needed on confirmed save. The path SHALL NOT depend on the client project's working directory. If the home directory cannot be resolved, the wizard SHALL report an error rather than using the project directory.
+
+#### Scenario: Share model defaults across projects
+
++ GIVEN the user has an available OpenRouter key but no configuration directory yet
++ WHEN the user saves model defaults with `--config` from one project and then starts `--mcp` from another project as the same user
++ THEN setup creates `~/.image-generator/` and `--mcp` loads the saved model defaults from there
++ AND no API key is written to a configuration file
 
 #### Scenario: Update one setting
 

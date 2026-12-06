@@ -6,13 +6,13 @@
 | Version | 0.1 |
 | Date | 2026-12-06 |
 | Status | Baseline specified; implementation not started |
-| Sources | Project owner's brief and follow-up decisions; GO4Marketing's frontend asset generation workflow as the compatibility reference |
+| Sources | Project owner's brief and follow-up decisions |
 
 ## 1. Purpose and scope
 
 A developer or IDE agent should be able to describe a hero image, illustration, icon, background, empty state, or design mockup and receive a usable file at a destination in the open project. A single Rust binary hosts the MCP server and the asset agent. The client does not need its own prompt-enhancement subagent or file download step.
 
-**In scope:** Local stdio MCP, interactive OpenRouter configuration, one public generation tool, an embedded Rig agent, and one local image per successful call. Preserve the GO4Marketing tool's full-path inputs and result fields while adding folder-only destinations and moving prompt enrichment into the server.
+**In scope:** Local stdio MCP, interactive OpenRouter configuration, one public generation tool that accepts a project-relative file or folder and returns the saved image's metadata, and one local image per successful call. An embedded Rig agent enriches the prompt inside the server.
 
 **Out of scope:** HTTP MCP transport and `--http`, remote filesystem writes, client-selected project roots per call, image editing from source files, batch output, and application code changes. Outbound HTTPS to OpenRouter is a provider connection, not an MCP transport.
 
@@ -26,12 +26,13 @@ A developer or IDE agent should be able to describe a hero image, illustration, 
 ### FR-CLI-002 — Interactive Configuration
 
 + `--config` SHALL let users set or replace the OpenRouter key, and independently change the default thinking model and image model. Existing values SHALL be retained unless changed. Cancellation before confirmation SHALL leave existing settings untouched.
-+ The API key SHALL be entered without echoing the secret and saved in per-user secure credential storage, not project files. The optional `OPENROUTER_API_KEY` environment variable SHALL take precedence at runtime and SHALL NOT be copied into persistent settings automatically.
-+ The default thinking model SHALL be a tool-capable OpenRouter text model. The built-in image model SHALL be `openai/gpt-image-2`, matching GO4Marketing. Setup SHALL NOT require a live or paid provider call.
++ Non-secret settings, including both model defaults, SHALL be saved in `~/.image-generator/` under the current user's home directory and shared across that user's projects.
++ The API key SHALL be entered without echoing the secret and saved separately in per-user secure credential storage, not in the configuration files or project files. The optional `OPENROUTER_API_KEY` environment variable SHALL take precedence at runtime and SHALL NOT be copied into persistent settings automatically.
++ The default thinking model SHALL be a tool-capable OpenRouter text model. The built-in image model SHALL be `openai/gpt-image-2`. Setup SHALL NOT require a live or paid provider call.
 
 ### FR-MCP-001 — Tool Discovery and Invocation
 
-+ MCP discovery SHALL expose only `generate-image`. Both `prompt` and `output_path` SHALL be required. Optional `model`, `size`, `quality`, and `overwrite` inputs SHALL retain the GO4Marketing contract; `overwrite` SHALL default to `false`.
++ MCP discovery SHALL expose only `generate-image`. Both `prompt` and `output_path` SHALL be required. The tool SHALL accept optional `model`, `size`, `quality`, and `overwrite` inputs as defined in [FR-MCP-001](specs/2-mcp/FR-MCP-001-Tool-Discovery-and-Invocation.md); `overwrite` SHALL default to `false`.
 + Invalid requests SHALL fail before agent or provider work. Failures SHALL be reported as MCP errors rather than success text.
 
 ### FR-IMG-001 — Brief Enrichment and Delegation
@@ -70,4 +71,4 @@ A developer or IDE agent should be able to describe a hero image, illustration, 
 - Use clap for flags and `inquire` for interactive prompts; use RMCP for stdio and Rig for agent orchestration. See the [architecture](../ARCHITECTURE.md) for module boundaries and the [specification registry](specs/README.md) for execution contracts.
 - Proposed built-in thinking model: `openai/gpt-4.1-mini`. OpenRouter advertises tool calling for this model; verify actual Rig delegation before release.
 - The MCP client/launcher must start the binary in the intended project directory. The server does not infer a root from the executable location or from MCP client root announcements.
-- Model/provider capabilities change. The GO4Marketing schema is not a guarantee that every `size` or `quality` value is accepted by every OpenRouter model.
+- Model and provider capabilities change. The public tool schema does not guarantee that every OpenRouter model accepts every `size` or `quality` value.
