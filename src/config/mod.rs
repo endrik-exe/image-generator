@@ -11,7 +11,7 @@ pub use settings::{ModelSettings, Settings};
 pub use wizard::run_wizard;
 
 /// The built-in tool-capable thinking model (OpenRouter chat model).
-pub const DEFAULT_THINKING_MODEL: &str = "openai/gpt-4.1-mini";
+pub const DEFAULT_THINKING_MODEL: &str = "deepseek/deepseek-v4.1-flash-1017";
 
 /// The built-in image generation model.
 pub const DEFAULT_IMAGE_MODEL: &str = "openai/gpt-image-2";

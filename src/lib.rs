@@ -9,7 +9,6 @@ pub mod cli;
 pub mod config;
 pub mod mcp;
 pub mod openrouter;
-pub mod placement;
 pub mod skill;
 pub mod startup;
 pub mod workspace;

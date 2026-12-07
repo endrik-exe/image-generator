@@ -22,8 +22,8 @@ Generate one frontend image asset and save it inside the current project.
    ```
 
    Omit `--project-dir` to use the current working directory. Omit
-   `--output-dir` to direct placement in the prompt (name an exact
-   project-relative directory, or ask to choose a suitable existing folder).
+   `--output-dir` to let the CLI's embedded agent propose the project-relative
+   output path itself (for example, `assets/bird.webp`).
 
 3. **Bootstrap the CLI (only if missing).** If the CLI is not on `PATH`, check
    for Cargo and, subject to host permissions and required user approval, run:

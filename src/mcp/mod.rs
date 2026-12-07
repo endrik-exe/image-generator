@@ -1,6 +1,6 @@
 //! RMCP stdio server: exactly one public tool (`generate-image`).
 //!
-//! The private `render_image` Rig tool is registered only inside the agent
+//! The private `generate_image` Rig tool is registered only inside the agent
 //! runtime and is never exposed through MCP discovery. Handlers stay thin:
 //! validation, agent orchestration, provider I/O, and publication all live in
 //! their owning modules.
@@ -189,7 +189,7 @@ impl McpServer {
 
         let request = agent::GenerationRequest {
             brief: validated.brief,
-            destination: validated.destination,
+            destination: Some(validated.destination),
             overwrite: validated.overwrite,
             image_model,
             size: validated.size,

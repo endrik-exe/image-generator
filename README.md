@@ -55,15 +55,14 @@ image-generator -p 'Create a landing-page hero.' --project-dir 'C:\work\site' --
 - `-p` / `--prompt <PROMPT>` — the image brief (nonblank, ≤ 32,000 characters).
 - `--project-dir <DIR>` — the project root (defaults to the startup working
   directory). Must be an existing directory.
-- `--output-dir <RELATIVE_DIR>` — the project-relative output directory. This
-  wins over any placement instruction in the prompt.
+- `--output-dir <RELATIVE_DIR>` — the project-relative output folder. This
+  binds the folder and wins over any path the agent proposes.
 
-Without `--output-dir`, the prompt must name an exact project-relative
-directory (for example, `` save under `web/assets/marketing` ``) or ask the
-agent to choose a suitable existing directory. A missing directory is created
-only when the user named that exact path; an inferred directory must already
-exist. When no destination can be authorized, the CLI exits nonzero with
-guidance before rendering or writing anything.
+Without `--output-dir`, the embedded agent proposes the full project-relative
+output path itself (for example, `assets/bird.webp`). Rust validates and
+confines that path before rendering or writing anything. When no valid
+destination can be authorized, the CLI exits nonzero with guidance before
+rendering or writing anything.
 
 On success the verified saved path is printed to stdout and the exit status is
 zero. Failures print an actionable diagnostic to stderr and exit nonzero.
@@ -74,7 +73,7 @@ Non-secret defaults live in `~/.image-generator/config.json`:
 
 ```json
 {
-  "thinking_model": "openai/gpt-4.1-mini",
+  "thinking_model": "deepseek/deepseek-v4.1-flash-1017",
   "image_model": "openai/gpt-image-2"
 }
 ```

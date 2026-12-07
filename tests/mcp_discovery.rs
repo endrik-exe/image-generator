@@ -1,6 +1,6 @@
 //! Subprocess integration test: spawn the real binary over stdio, complete the
 //! MCP initialization handshake, and verify tool discovery exposes exactly
-//! `generate-image` (never the private `render_image` tool).
+//! `generate-image` (never the private `generate_image` tool).
 //!
 //! No provider call is made: the test only exercises discovery and the
 //! protocol boundary. A fake `OPENROUTER_API_KEY` satisfies startup.
@@ -104,8 +104,8 @@ async fn discovery_exposes_only_generate_image() -> anyhow::Result<()> {
         "unexpected tool set: {names:?}"
     );
 
-    // The private render_image tool must never be advertised.
-    assert!(!names.contains(&"render_image"));
+    // The private generate_image tool must never be advertised.
+    assert!(!names.contains(&"generate_image"));
 
     drop(writer);
     let _ = child.wait().await;

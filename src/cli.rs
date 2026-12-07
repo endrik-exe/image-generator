@@ -43,7 +43,7 @@ pub struct Cli {
     )]
     pub project_dir: Option<PathBuf>,
 
-    /// Project-relative output directory for one-shot generation (overrides prompt placement).
+    /// Project-relative output folder for one-shot generation (overrides the agent's proposed path).
     #[arg(
         long,
         value_name = "RELATIVE_DIR",

@@ -10,6 +10,7 @@
 | Revision 0.2 | 2026-12-07 — standalone CLI generation, directory-aware placement, and crates.io distribution requested by the project owner |
 | Current revision | 0.3 — 2026-12-07; project-local skill installation and MCP-first generation fallback requested by the project owner |
 | Revision 0.3 approval | Approved by the project owner on 2026-12-07 for implementation across all four follow-on sprints. Publication and live provider calls still require separate approval. |
+| Revision 0.4 | 2026-12-07 — agent-driven output placement: the embedded agent proposes the project-relative output path through the private tool's `output` argument; Rust validates and confines it. The private tool is renamed `generate_image`. |
 
 ## 1. Purpose and scope
 
@@ -42,9 +43,12 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 
 ### FR-CLI-004 — Directory-Aware Placement
 
-+ `--output-dir <RELATIVE_DIR>` SHALL override the prompt's placement instruction. Without the flag, the user SHALL direct placement in the prompt, either by naming an exact project-relative directory or by asking the agent to choose a suitable existing directory.
-+ For existing-directory discovery, a private CLI-only tool SHALL let the agent inspect a bounded view of the selected project structure. Rust SHALL keep raw paths and project contents local and validate the agent's selected candidate. Only a directory explicitly and unambiguously requested by the user MAY be created; an inferred directory SHALL already exist.
-+ If no valid destination can be determined, the CLI SHALL explain the failure and how to specify a directory, exit nonzero, and neither request image rendering nor create output.
+- `--output-dir <RELATIVE_DIR>` SHALL override the prompt's placement instruction. Without the flag, the user SHALL direct placement in the prompt, either by naming an exact project-relative directory or by asking the agent to choose a suitable existing directory.
+- For existing-directory discovery, a private CLI-only tool SHALL let the agent inspect a bounded view of the selected project structure. Rust SHALL keep raw paths and project contents local and validate the agent's selected candidate. Only a directory explicitly and unambiguously requested by the user MAY be created; an inferred directory SHALL already exist.
+- If no valid destination can be determined, the CLI SHALL explain the failure and how to specify a directory, exit nonzero, and neither request image rendering nor create output.
++ `--output-dir <RELATIVE_DIR>` SHALL bind the output folder and take precedence over any path the agent proposes. Without the flag, the embedded agent SHALL propose the full project-relative output path through the private tool's `output` argument; Rust SHALL validate and confine that path before any render or write.
++ The agent SHALL NOT receive a directory-listing or filesystem tool. Rust SHALL keep raw paths and project contents local and authorize the final destination. A proposed path that escapes the root, is unsafe, or is not a concrete filename SHALL fail before image rendering or workspace writes.
++ If no valid destination can be authorized, the CLI SHALL explain the failure and how to specify a directory, exit nonzero, and neither request image rendering nor create output.
 
 ### FR-MCP-001 — Tool Discovery and Invocation
 
@@ -54,7 +58,8 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 ### FR-IMG-001 — Brief Enrichment and Delegation
 
 - The embedded Rig agent SHALL enrich the visual brief without changing the caller's intent and SHALL invoke a private render tool. For folder-only requests, it SHALL suggest a short kebab-case filename stem. It SHALL preserve explicit filenames and SHALL NOT control destination folders, permissions, or render options.
-+ In both modes, the embedded Rig agent SHALL enrich the visual brief without changing the caller's intent and invoke a private render tool once placement is authorized. For folder output it SHALL suggest a short kebab-case filename stem. Only standalone CLI may use the agent to select a listed directory under `FR-CLI-004`; Rust SHALL authorize that choice. The agent SHALL NOT change an explicit filename, the project root, permissions, or render options.
+- In both modes, the embedded Rig agent SHALL enrich the visual brief without changing the caller's intent and invoke a private render tool once placement is authorized. For folder output it SHALL suggest a short kebab-case filename stem. Only standalone CLI may use the agent to select a listed directory under `FR-CLI-004`; Rust SHALL authorize that choice. The agent SHALL NOT change an explicit filename, the project root, permissions, or render options.
++ In both modes, the embedded Rig agent SHALL enrich the visual brief without changing the caller's intent and invoke the private `generate_image` tool exactly once. The tool SHALL accept the enriched `prompt` and a project-relative `output` path; Rust SHALL validate and confine that path. The agent SHALL NOT change an explicit caller-authorized filename, the project root, permissions, or render options.
 - The server SHALL report an error if no verified render results from a bounded agent run. A model's statement that it saved a file SHALL NOT count as evidence of success.
 + In either mode, a bounded agent run without a verified publication SHALL report an error. A model's statement that it saved a file SHALL NOT count as evidence of success.
 
@@ -66,7 +71,8 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 ### FR-IMG-003 — Workspace Output and Reporting
 
 - The caller SHALL supply a project-relative folder or filename. A trailing separator marks a folder; an extensionless final segment also denotes a folder. For a folder-only request, save a derived `.webp` filename; an explicit `.png`, `.jpg`, `.jpeg`, or `.webp` filename SHALL be preserved.
-+ An MCP caller SHALL supply a project-relative folder or filename. A trailing separator or extensionless final segment denotes a folder; an explicit `.png`, `.jpg`, `.jpeg`, or `.webp` filename SHALL be preserved. Standalone CLI SHALL use the folder authorized under `FR-CLI-004`. Both modes SHALL derive a `.webp` filename for folder output.
+- An MCP caller SHALL supply a project-relative folder or filename. A trailing separator or extensionless final segment denotes a folder; an explicit `.png`, `.jpg`, `.jpeg`, or `.webp` filename SHALL be preserved. Standalone CLI SHALL use the folder authorized under `FR-CLI-004`. Both modes SHALL derive a `.webp` filename for folder output.
++ An MCP caller SHALL supply a project-relative folder or filename. A trailing separator or extensionless final segment denotes a folder; an explicit `.png`, `.jpg`, `.jpeg`, or `.webp` filename SHALL be preserved. Standalone CLI SHALL use the destination authorized under `FR-CLI-004`. The agent SHALL propose a concrete filename for folder output; Rust SHALL validate and confine it.
 - Output SHALL remain inside the startup project root. The server SHALL refuse unsafe destinations and publish atomically without overwriting by default. Replacement SHALL require an explicit filename and `overwrite: true`.
 + Both modes SHALL confine writes to their authorized project root and publish atomically without overwriting by default. Only MCP MAY replace an existing file, and only with an explicit filename and `overwrite: true`.
 - Success SHALL require a verified non-empty local image. Return the project-relative and local absolute paths, effective model, media type, byte count, enriched prompt, nullable provider timestamp and usage, and requested size if supplied.
@@ -88,7 +94,7 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 | Concern | Requirement |
 | --- | --- |
 | Protocol isolation | In `--mcp` mode stdout contains only MCP frames; diagnostics use stderr. |
-| Privacy | OpenRouter receives the visual brief and required model/render settings; the key is used only for authentication. The CLI thinking model may additionally receive sanitized directory structure and opaque candidate IDs. Keep actual local paths, project contents, and placement instructions out of provider payloads; never send placement metadata to the Images API. Do not log credentials, prompts, raw provider payloads, or image bytes. |
+| Privacy | OpenRouter receives the visual brief and required model/render settings; the key is used only for authentication. The thinking model receives the visual brief and may propose a project-relative output path, but never raw local paths, project contents, or a directory listing. Keep placement instructions out of the Images API payload; never send placement metadata to the Images API. Do not log credentials, prompts, raw provider payloads, or image bytes. |
 | Persistence | Do not report success for a missing, empty, invalid, or partially written image. A failed replacement leaves the previous image intact. |
 | Testability | Normal verification uses temporary workspaces, fake model responses, and mocked provider interactions. A live check is opt-in and requires separate approval. |
 
@@ -104,7 +110,7 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 ## 5. Implementation decisions and assumptions
 
 - Use clap for flags and `inquire` for interactive prompts; use RMCP for stdio and Rig for agent orchestration. See the [architecture](../ARCHITECTURE.md) for module boundaries and the [specification registry](specs/README.md) for execution contracts.
-- Proposed built-in thinking model: `openai/gpt-4.1-mini`. OpenRouter advertises tool calling for this model; verify actual Rig delegation before release.
+- Proposed built-in thinking model: `deepseek/deepseek-v4.1-flash-1017`. OpenRouter advertises tool calling for this model; verify actual Rig delegation before release.
 - The MCP client/launcher must start the binary in the intended project directory. The server does not infer a root from the executable location or from MCP client root announcements.
 - Model and provider capabilities change. The public tool schema does not guarantee that every OpenRouter model accepts every `size` or `quality` value.
 - `image-generator-mcp` is a candidate registry name, not a commitment; `image-generator` is already taken on crates.io. The package name, release version, license, and supported target list remain subject to owner and release verification. This revision does not authorize a registry upload or live provider call.

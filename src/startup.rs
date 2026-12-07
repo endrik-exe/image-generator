@@ -7,7 +7,7 @@
 //! diagnostics go to stderr and never include credentials, prompts, provider
 //! bodies, or image bytes.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
@@ -19,7 +19,6 @@ use crate::config::keyring::CredentialStore;
 use crate::config::{self, Settings};
 use crate::mcp::{McpServer, ServerState};
 use crate::openrouter::{self, Renderer};
-use crate::placement;
 use crate::skill;
 use crate::workspace::{self, Destination};
 
@@ -123,49 +122,25 @@ fn resolve_project_root(cli: &Cli) -> Result<PathBuf> {
     }
 }
 
-/// Authorize the output directory for one-shot generation.
+/// Resolve the caller-authorized destination for one-shot generation.
 ///
-/// Precedence: `--output-dir` wins; otherwise an exact literal in the prompt;
-/// otherwise discovery through the private listing tool. Returns the
-/// project-relative directory (which may not exist yet for explicit requests).
-async fn authorize_output_dir(
-    cli: &Cli,
-    root: &Path,
-    thinking: &dyn ThinkingProvider,
-) -> Result<PathBuf> {
-    // 1. Explicit --output-dir wins.
-    if let Some(out) = &cli.output_dir {
-        let raw = out.to_string_lossy().into_owned();
-        let dest = workspace::parse_output_path(&raw)
-            .map_err(|e| anyhow::anyhow!("invalid --output-dir: {e}"))?;
-        return match dest {
-            Destination::Folder { rel_dir } => Ok(rel_dir),
-            Destination::File { .. } => {
-                anyhow::bail!("--output-dir must be a directory, not a filename")
-            }
-        };
-    }
-
-    // 2. Prompt placement instruction.
-    let brief = cli
-        .prompt
-        .as_deref()
-        .expect("prompt present in generate mode");
-    match placement::parse_placement(brief) {
-        Ok(placement::PlacementInstruction::ExplicitDir(rel_dir)) => Ok(rel_dir),
-        Ok(placement::PlacementInstruction::Discover) => {
-            match placement::run_discovery(thinking, root, brief).await {
-                Ok(Some(rel_dir)) => Ok(rel_dir),
-                Ok(None) => anyhow::bail!(
-                    "no suitable existing directory was found; name an exact directory or use --output-dir"
-                ),
-                Err(e) => Err(anyhow::anyhow!(e.to_string())),
+/// An explicit `--output-dir` wins and is bound as a folder the agent must
+/// place a filename under. Without it, the agent proposes the full
+/// project-relative output path itself; Rust still validates and confines it.
+fn resolve_destination(cli: &Cli) -> Result<Option<Destination>> {
+    match &cli.output_dir {
+        Some(out) => {
+            let raw = out.to_string_lossy().into_owned();
+            let dest = workspace::parse_output_path(&raw)
+                .map_err(|e| anyhow::anyhow!("invalid --output-dir: {e}"))?;
+            match dest {
+                Destination::Folder { rel_dir } => Ok(Some(Destination::Folder { rel_dir })),
+                Destination::File { .. } => {
+                    anyhow::bail!("--output-dir must be a directory, not a filename")
+                }
             }
         }
-        Ok(placement::PlacementInstruction::None) => anyhow::bail!(
-            "no placement instruction found; name a project-relative directory or use --output-dir"
-        ),
-        Err(e) => Err(anyhow::anyhow!(e.to_string())),
+        None => Ok(None),
     }
 }
 
@@ -182,13 +157,14 @@ pub async fn run_generate(cli: &Cli) -> Result<()> {
         settings.models.thinking_model.clone(),
     ));
 
-    // Authorize placement before any provider work.
-    let rel_dir = authorize_output_dir(cli, &root, thinking.as_ref()).await?;
+    // Resolve any caller-authorized destination before provider work. Without
+    // one, the agent proposes the output path and Rust authorizes it.
+    let destination = resolve_destination(cli)?;
 
     let brief = cli.prompt.as_deref().expect("prompt present").to_owned();
     let request = agent::GenerationRequest {
         brief,
-        destination: Destination::Folder { rel_dir },
+        destination,
         overwrite: false,
         image_model: settings.models.image_model.clone(),
         size: None,

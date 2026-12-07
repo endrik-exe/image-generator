@@ -25,8 +25,8 @@
 #### Scenario: Use the working directory by default
 
 + GIVEN a configured user starts inside a project
-+ WHEN the user supplies `-p` and a valid placement instruction without `--project-dir`
-+ THEN the CLI confines the operation to the startup working directory
++ WHEN the user supplies `-p` without `--project-dir`
++ THEN the CLI confines the operation to the startup working directory and lets the agent propose the output path
 
 #### Scenario: Reject an invalid root
 

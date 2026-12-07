@@ -127,7 +127,9 @@ pub fn run_wizard(settings: Settings, store: Box<dyn CredentialStore>) -> Result
             "Default thinking model (current: {}):",
             thinking_default
         ))
-        .with_help_message("A tool-capable OpenRouter text model, e.g. openai/gpt-4.1-mini.")
+        .with_help_message(
+            "A tool-capable OpenRouter text model, e.g. deepseek/deepseek-v4.1-flash-1017.",
+        )
         .prompt()
         .map_err(map_inquire)?;
         let thinking_model = match thinking_input.trim() {

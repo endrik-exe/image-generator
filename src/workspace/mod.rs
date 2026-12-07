@@ -81,10 +81,6 @@ impl Destination {
             Self::Folder { .. } => OutputFormat::Webp,
         }
     }
-
-    pub fn needs_stem(&self) -> bool {
-        matches!(self, Self::Folder { .. })
-    }
 }
 
 /// Errors produced while validating or publishing a destination.

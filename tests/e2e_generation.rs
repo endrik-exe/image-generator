@@ -31,13 +31,19 @@ struct MockProvider {
 
 impl MockProvider {
     async fn start() -> Self {
+        Self::start_with_output("public/images/marketing/hero-marketplace.webp").await
+    }
+
+    async fn start_with_output(output_path: &str) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let images_calls = Arc::new(AtomicUsize::new(0));
         let chat_calls = Arc::new(AtomicUsize::new(0));
+        let output_path = Arc::new(std::sync::Mutex::new(output_path.to_owned()));
 
         let images = images_calls.clone();
         let chat = chat_calls.clone();
+        let output = output_path.clone();
 
         tokio::spawn(async move {
             loop {
@@ -46,6 +52,7 @@ impl MockProvider {
                 };
                 let images = images.clone();
                 let chat = chat.clone();
+                let output = output.clone();
                 tokio::spawn(async move {
                     let (reader, mut writer) = socket.split();
                     let mut reader = BufReader::new(reader);
@@ -93,66 +100,10 @@ impl MockProvider {
                         chat.fetch_add(1, Ordering::SeqCst);
                         // Inspect the request body to decide which tool to call.
                         let body_str = String::from_utf8_lossy(&body);
-                        let wants_listing = body_str.contains("list_directories");
-                        let wants_render = body_str.contains("render_image");
+                        let wants_generate = body_str.contains("generate_image");
 
-                        if wants_listing {
-                            // Discovery phase: first call lists, second selects.
-                            if body_str.contains("\"role\":\"tool\"")
-                                || body_str.contains("list_directories")
-                                    && body_str.contains("candidates")
-                            {
-                                // This is the second discovery turn (after the
-                                // tool result): select the first candidate.
-                                json!({
-                                    "id": "chatcmpl-test",
-                                    "object": "chat.completion",
-                                    "created": 1700000000,
-                                    "model": "openai/gpt-4.1-mini",
-                                    "choices": [
-                                        {
-                                            "index": 0,
-                                            "message": {
-                                                "role": "assistant",
-                                                "content": "c0"
-                                            },
-                                            "finish_reason": "stop"
-                                        }
-                                    ],
-                                    "usage": { "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15 }
-                                })
-                            } else {
-                                // First discovery turn: call the listing tool.
-                                json!({
-                                    "id": "chatcmpl-test",
-                                    "object": "chat.completion",
-                                    "created": 1700000000,
-                                    "model": "openai/gpt-4.1-mini",
-                                    "choices": [
-                                        {
-                                            "index": 0,
-                                            "message": {
-                                                "role": "assistant",
-                                                "content": null,
-                                                "tool_calls": [
-                                                    {
-                                                        "id": "call_list",
-                                                        "type": "function",
-                                                        "function": {
-                                                            "name": "list_directories",
-                                                            "arguments": "{}"
-                                                        }
-                                                    }
-                                                ]
-                                            },
-                                            "finish_reason": "tool_calls"
-                                        }
-                                    ],
-                                    "usage": { "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15 }
-                                })
-                            }
-                        } else if wants_render {
-                            // Generation phase: first call renders, then prose.
+                        if wants_generate {
+                            // Generation phase: first call generates, then prose.
                             if body_str.contains("\"role\":\"tool\"")
                                 || body_str.contains("rendered")
                             {
@@ -167,7 +118,7 @@ impl MockProvider {
                                             "index": 0,
                                             "message": {
                                                 "role": "assistant",
-                                                "content": "The image was rendered successfully."
+                                                "content": "The image was generated successfully."
                                             },
                                             "finish_reason": "stop"
                                         }
@@ -175,7 +126,12 @@ impl MockProvider {
                                     "usage": { "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15 }
                                 })
                             } else {
-                                // First generation turn: call render_image.
+                                // First generation turn: call generate_image.
+                                let output_path = output.lock().unwrap().clone();
+                                let arguments = serde_json::json!({
+                                    "prompt": "a polished hero banner, clean background",
+                                    "output": output_path
+                                });
                                 json!({
                                     "id": "chatcmpl-test",
                                     "object": "chat.completion",
@@ -192,8 +148,8 @@ impl MockProvider {
                                                         "id": "call_1",
                                                         "type": "function",
                                                         "function": {
-                                                            "name": "render_image",
-                                                            "arguments": "{\"prompt\":\"a polished hero banner, clean background\",\"filename_stem\":\"hero-marketplace\"}"
+                                                            "name": "generate_image",
+                                                            "arguments": arguments.to_string()
                                                         }
                                                     }
                                                 ]
@@ -216,7 +172,7 @@ impl MockProvider {
                                         "index": 0,
                                         "message": {
                                             "role": "assistant",
-                                            "content": "The image was rendered successfully."
+                                            "content": "The image was generated successfully."
                                         },
                                         "finish_reason": "stop"
                                     }
@@ -376,14 +332,14 @@ async fn cli_end_to_end_generates_verified_image() -> anyhow::Result<()> {
     let exe = binary_path();
     assert!(exe.exists(), "binary not found at {}", exe.display());
 
-    let provider = MockProvider::start().await;
+    let provider = MockProvider::start_with_output("web/assets/hero-marketplace.webp").await;
     let images_base = format!("http://{}/api/v1/images", provider.addr);
     let thinking_base = format!("http://{}/api/v1", provider.addr);
 
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().to_path_buf();
 
-    // Use --output-dir to authorize placement explicitly.
+    // Use --output-dir to authorize the folder; the agent proposes the filename.
     let output = Command::new(&exe)
         .arg("-p")
         .arg("a hero banner for a marketplace")
@@ -447,23 +403,19 @@ async fn cli_rejects_invalid_root_without_provider_call() -> anyhow::Result<()> 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cli_discovery_selects_existing_folder() -> anyhow::Result<()> {
+async fn cli_agent_chooses_output_path() -> anyhow::Result<()> {
     let exe = binary_path();
-    let provider = MockProvider::start().await;
+    let provider = MockProvider::start_with_output("assets/bird.webp").await;
     let images_base = format!("http://{}/api/v1/images", provider.addr);
     let thinking_base = format!("http://{}/api/v1", provider.addr);
 
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    // Create a web assets folder and unrelated build/dependency trees.
-    std::fs::create_dir_all(root.join("web/assets")).unwrap();
-    std::fs::create_dir_all(root.join("node_modules/pkg")).unwrap();
-    std::fs::create_dir_all(root.join("dist")).unwrap();
 
-    // Ask the agent to choose the most appropriate existing folder.
+    // No --output-dir: the agent proposes the output path itself.
     let output = Command::new(&exe)
         .arg("-p")
-        .arg("a hero banner for a marketplace in the most appropriate existing web asset folder")
+        .arg("Create an image of a bird save it in assets")
         .arg("--project-dir")
         .arg(root)
         .env("OPENROUTER_API_KEY", "sk-test-fake")
@@ -472,16 +424,13 @@ async fn cli_discovery_selects_existing_folder() -> anyhow::Result<()> {
         .output()
         .await?;
 
-    // The mock drives discovery (list_directories -> c0) then generation
-    // (render_image -> hero-marketplace). The first candidate is `web`
-    // (depth-first), so the image lands there.
     assert!(
         output.status.success(),
         "CLI failed: stderr={}",
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let abs = root.join("web/hero-marketplace.webp");
+    let abs = root.join("assets/bird.webp");
     assert!(abs.exists(), "expected file at {}", abs.display());
     assert_eq!(provider.images_calls.load(Ordering::SeqCst), 1);
 
@@ -489,15 +438,15 @@ async fn cli_discovery_selects_existing_folder() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cli_no_placement_fails_without_provider_call() -> anyhow::Result<()> {
+async fn cli_agent_proposes_unsafe_path_fails_without_provider_call() -> anyhow::Result<()> {
     let exe = binary_path();
-    let provider = MockProvider::start().await;
+    let provider = MockProvider::start_with_output("../escape.webp").await;
     let images_base = format!("http://{}/api/v1/images", provider.addr);
     let thinking_base = format!("http://{}/api/v1", provider.addr);
 
     let tmp = tempfile::tempdir().unwrap();
 
-    // No --output-dir and no placement instruction in the prompt.
+    // The agent proposes a traversal path; Rust must reject it before render.
     let output = Command::new(&exe)
         .arg("-p")
         .arg("a hero banner")
@@ -510,8 +459,6 @@ async fn cli_no_placement_fails_without_provider_call() -> anyhow::Result<()> {
         .await?;
 
     assert!(!output.status.success(), "expected nonzero exit");
-    assert_eq!(provider.images_calls.load(Ordering::SeqCst), 0);
-    // A discovery-only thinking call may have occurred, but no images call.
     assert_eq!(provider.images_calls.load(Ordering::SeqCst), 0);
 
     Ok(())

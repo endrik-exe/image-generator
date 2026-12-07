@@ -12,15 +12,18 @@
 ### Requirement: Resolve a caller-selected destination
 
 + `output_path` SHALL be relative to the startup project root. Both `/` and `\` SHALL be accepted as separators; returned `path` SHALL use `/`.
-+ Standalone CLI folders SHALL be authorized against the invocation's selected root as specified in [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). The publisher SHALL use a validated kebab-case `.webp` filename and SHALL NOT overwrite existing files in standalone mode.
++ Standalone CLI folders SHALL be authorized against the invocation's selected root as specified in [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). The publisher SHALL use the agent-proposed filename and SHALL NOT overwrite existing files in standalone mode.
 + A trailing separator or an extensionless last segment SHALL mark a folder. A trailing separator explicitly identifies a folder even when its name contains a dot. Otherwise the last segment is a filename and SHALL end in `.png`, `.jpg`, `.jpeg`, or `.webp`, matched case-insensitively. The original explicit filename, including case, SHALL be preserved.
-+ For folder-only input, the host SHALL validate the model's short ASCII kebab-case stem as a single safe filename component, append `.webp`, and show the derived path in the result. An invalid or missing stem SHALL fail before image rendering; the host SHALL NOT accept a filename or path from the model. Folder-only requests with `overwrite: true` SHALL fail validation and ask for an explicit filename.
++ For folder-only input, the agent SHALL propose a concrete filename under the authorized folder; Rust SHALL validate it as a single safe filename component and show the derived path in the result. An invalid or missing filename SHALL fail before image rendering; the host SHALL NOT accept a path that escapes the authorized folder. Folder-only requests with `overwrite: true` SHALL fail validation and ask for an explicit filename.
 + The server SHALL reject rooted or absolute paths, drive prefixes, UNC/device paths, traversal, empty internal segments, unsafe platform aliases or reserved names, and alternate data streams. The root and destination parent SHALL NOT be escaped via symlinks, junctions, other reparse points, or concurrent changes, including during directory creation.
 
 #### Scenario: Derive a filename in the requested folder
 
+- GIVEN `output_path` is `public/images/marketing/` or `public/images/marketing`
+- WHEN the agent supplies the valid stem `hero-marketplace`
+- THEN the destination is `public/images/marketing/hero-marketplace.webp` without changing the requested folder
 + GIVEN `output_path` is `public/images/marketing/` or `public/images/marketing`
-+ WHEN the agent supplies the valid stem `hero-marketplace`
++ WHEN the agent proposes the valid filename `public/images/marketing/hero-marketplace.webp`
 + THEN the destination is `public/images/marketing/hero-marketplace.webp` without changing the requested folder
 
 #### Scenario: Reject a redirected destination

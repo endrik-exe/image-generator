@@ -124,23 +124,25 @@ fn add_skill_preserves_customized_file() {
 }
 
 #[test]
-fn generate_without_key_fails_with_guidance() {
+fn generate_with_invalid_root_fails_before_key_resolution() {
     let exe = binary_path();
     let tmp = tempfile::tempdir().unwrap();
+    let missing = tmp.path().join("does-not-exist");
 
+    // Root validation happens before key resolution, so this is deterministic
+    // regardless of whether a key is configured in the OS credential store.
     let output = Command::new(&exe)
         .args(["-p", "a hero", "--project-dir"])
-        .arg(tmp.path())
+        .arg(&missing)
         .arg("--output-dir")
         .arg("web")
-        .env_remove("OPENROUTER_API_KEY")
         .output()
         .unwrap();
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("no OpenRouter API key found"),
+        stderr.contains("invalid project directory"),
         "stderr={stderr}"
     );
 }

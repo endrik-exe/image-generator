@@ -10,22 +10,18 @@
 
 An MCP client launches the Rust binary with `--mcp` and sets the working directory to its project. RMCP serves stdio only. Standalone `-p` / `--prompt` invokes the same generation coordinator directly, resolving the project root from `--project-dir` or the startup working directory. Neither mode listens for network connections. OpenRouter is an outbound HTTPS dependency.
 
-Standalone CLI resolves placement before rendering. An explicit `--output-dir` or an exact literal in the prompt can authorize a missing directory. If the prompt asks the agent to find an existing folder, the placement stage exposes a private, bounded directory-listing tool. Rust owns the root-relative path mapping and gives Rig only opaque IDs and sanitized structure labels. A rejected or missing choice ends the run before image rendering and workspace writes. MCP does not register the listing tool or accept a caller-supplied root.
+Standalone CLI resolves placement through the agent. An explicit `--output-dir` binds the output folder; otherwise the agent proposes the full project-relative output path through the private `generate_image` tool's `output` argument. Rust parses, validates, and confines that path before any render or write. A rejected or missing choice ends the run before image rendering and workspace writes. MCP does not accept a caller-supplied root.
 
 ```mermaid
 flowchart LR
     Client[MCP client] <-->|stdio| Server[RMCP: generate-image]
     Server -->|validated request| Host[Generation coordinator]
-    CLI[One-shot CLI] --> Placement[CLI placement authorization]
-    Placement -->|when discovery is requested| Finder[Rig placement stage]
-    Finder <-->|opaque candidate IDs and structure labels| Discovery[Private directory-listing tool]
-    Finder -->|candidate ID or no match| Placement
-    Placement -->|authorized folder| Host
-    Host -->|brief and whether a stem is needed| Agent[Rig frontend asset agent]
+    CLI[One-shot CLI] -->|optional --output-dir| Host
+    Host -->|brief and optional authorized destination| Agent[Rig frontend asset agent]
     Agent <-->|tool-capable text model| Chat[OpenRouter Chat Completions]
-    Agent -->|enriched prompt and optional stem| Tool[Private render_image tool]
+    Agent -->|enriched prompt and proposed output path| Tool[Private generate_image tool]
     Host -->|immutable request settings| Tool
-    Tool -->|authorize destination and publish| Workspace[Startup project filesystem]
+    Tool -->|validate, confine, and publish| Workspace[Startup project filesystem]
     Tool <-->|single image, inline base64| Images[OpenRouter Images API]
     Tool -->|verified result| Host
     Host --> Server
@@ -39,7 +35,7 @@ flowchart LR
 | Project skill installer | Bundle the reviewed `SKILL.md` in the binary; install it at the fixed project-relative path with confined, atomic no-clobber writes. No dependency on provider configuration or MCP. |
 | `src/config/` | Wizard, per-user model settings, credential storage adapter, and effective configuration. No dependency on MCP. |
 | `src/mcp/` | RMCP server metadata, one tool schema, typed parameters, and MCP result/error mapping. |
-| `src/agent/` | Generation coordination, reviewable frontend preamble, per-call Rig agent and private renderer tool registration. |
+| `src/agent/` | Generation coordination, reviewable frontend preamble, per-call Rig agent and private `generate_image` tool registration. |
 | `src/openrouter/` | Direct Images API adapter; request mapping, timeouts, provider error sanitization, and response decoding. Rig owns the text-model calls. |
 | `src/workspace/` | Path parsing, root confinement, final name validation, format validation, and atomic publication. No provider or agent dependency. |
 
@@ -50,7 +46,7 @@ flowchart LR
 | [clap](https://docs.rs/clap/latest/clap/) | Use clap 4 with derive, following the existing [Rust CLI standard](.ai/standards/rust-cli.md). It parses flags and generates help; it does not run the setup wizard. |
 | [inquire](https://docs.rs/inquire/latest/inquire/) | Chosen over `dialoguer`: `Password`, `Text`, and `Confirm` cover the wizard, including no-echo secret entry, field validation, and review before saving. Its default Crossterm backend supports Windows terminals. |
 | [RMCP](https://github.com/modelcontextprotocol/rust-sdk) | Use the official Rust SDK server and [stdio transport](https://docs.rs/rmcp/latest/rmcp/transport/io/fn.stdio.html) with `transport-io`. No Streamable HTTP server dependencies. |
-| [Rig](https://www.rig.rs/docs) | Use the [OpenRouter provider](https://docs.rs/rig/latest/rig/providers/openrouter/index.html) for the tool-enabled thinking model. Keep the private render tool shared and the bounded listing tool CLI-only. Proposed default: [`openai/gpt-4.1-mini`](https://openrouter.ai/openai/gpt-4.1-mini), subject to tool-delegation verification. |
+| [Rig](https://www.rig.rs/docs) | Use the [OpenRouter provider](https://docs.rs/rig/latest/rig/providers/openrouter/index.html) for the tool-enabled thinking model. Keep the private `generate_image` tool shared across both modes. Proposed default: [`deepseek/deepseek-v4.1-flash-1017`](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017), subject to tool-delegation verification. |
 | Tokio and an HTTPS client | Use Tokio for the stdio runtime. Use a dedicated client (proposed `reqwest`) for the [OpenRouter Images API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), not image-producing chat completions. Select compatible crate versions during implementation. |
 
 ## Configuration and startup
@@ -68,7 +64,7 @@ Use the platform credential-store adapter for the key; never write it to configu
 ## Generation lifecycle
 
 1. **Validate and authorize.** Validate the public inputs, parse the destination, and preflight its confinement. For an explicit filename, reject an existing file before contacting OpenRouter when overwrite is false. A folder-only request needs the agent's stem before checking for a filename collision.
-2. **Enrich and delegate.** Use the [frontend asset guideline](.ai/guidelines/frontend-asset-agent.md) as the runtime preamble's source. Give the agent the visual brief and whether it needs to propose a filename stem, not the workspace path. The private tool takes only `prompt` and optional `filename_stem`. Bind validated destination and render settings to the tool outside model-controlled arguments. Use a bounded run and reject repeat render invocations; only Rust can approve a safe retry. Keep the typed render result in request-local state and return at most a minimal acknowledgement to the agent; do not send disk paths, keys, or image bytes back through the thinking model.
+2. **Enrich and delegate.** Use the [frontend asset guideline](.ai/guidelines/frontend-asset-agent.md) as the runtime preamble's source. Give the agent the visual brief and, when the caller authorized a destination, that destination as a constraint. The private tool takes `prompt` and a project-relative `output` path. Bind render settings and overwrite policy to the tool outside model-controlled arguments; Rust validates and confines the proposed path. Use a bounded run and reject repeat render invocations; only Rust can approve a safe retry. Keep the typed render result in request-local state and return at most a minimal acknowledgement to the agent; do not send disk paths, keys, or image bytes back through the thinking model.
 3. **Render and verify.** Authorize the final filename before posting to `https://openrouter.ai/api/v1/images`. Request one image, `b64_json`, and the extension's `output_format`; map `size` and `quality` only where supported. OpenRouter's [GPT Image 2 capabilities](https://openrouter.ai/api/v1/images/models/openai/gpt-image-2/endpoints) currently do not advertise `size`, and list only `auto`, `low`, `medium`, and `high` for `quality`. Keep the public input vocabulary for compatibility, but surface unsupported choices rather than silently dropping them. Decode inline bytes, verify the actual format, and refuse invalid payloads before publication.
 4. **Publish and report.** Use root-confined filesystem operations, not a text prefix check on an absolute path. Reject links/reparse points along the destination and at the final entry; do not rely on an earlier `canonicalize` check to authorize a later write. Evaluate platform-safe directory handles and publication primitives before implementing this boundary. Stage verified bytes beside the destination, then use an atomic no-replace operation or an authorized atomic replacement. Never open an existing image for in-place truncation. If a platform cannot guarantee the operation, fail closed. Build the MCP result from the verified publication receipt, never from the agent's prose.
 
