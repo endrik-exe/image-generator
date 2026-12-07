@@ -12,8 +12,10 @@
 ### Requirement: Install the released executable from crates.io
 
 + The registry package SHALL use an available, owner-approved name and provide a binary named `image-generator` independently of the package name. Document the real `cargo install <published-package> --locked` command, minimum supported Rust version, verified platforms, and how to put Cargo's bin directory on `PATH`.
++ The approved package name SHALL be `image-generator-mcp`, published at https://crates.io/crates/image-generator-mcp. The install command SHALL be `cargo install image-generator-mcp --locked`, and it SHALL provide the `image-generator` executable.
 + The published package SHALL contain the files necessary to build and install the binary, including the lockfile, README, and approved license material, without secrets or private project data. Verify the package and release build before publication. A dry run SHALL NOT count as publication.
-+ Only an authorized release after owner approval SHALL upload the reviewed package. The candidate package name, version, license, and platform list SHALL NOT be treated as final until approved and verified.
+- Only an authorized release after owner approval SHALL upload the reviewed package. The candidate package name, version, license, and platform list SHALL NOT be treated as final until approved and verified.
++ Only an authorized release after owner approval SHALL upload the reviewed package. The package name `image-generator-mcp`, version `0.1.0`, MIT license, and platform list are finalized and published at https://crates.io/crates/image-generator-mcp.
 + Verify installation from the released registry version in a clean install root. The installed binary SHALL run from outside the source checkout and support `--config`, standalone generation, and `--mcp` on the advertised targets. Installation SHALL NOT require OpenRouter credentials; use mocked generation for offline verification.
 + The released executable SHALL also install the bundled project skill without a source checkout as specified in [FR-DIST-002](FR-DIST-002-Project-Skill-Installation.md).
 

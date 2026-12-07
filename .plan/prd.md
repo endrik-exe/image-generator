@@ -8,9 +8,10 @@
 | Status | MCP baseline approved by the project owner on 2026-12-06 |
 | Sources | Project owner's brief and follow-up decisions |
 | Revision 0.2 | 2026-12-07 — standalone CLI generation, directory-aware placement, and crates.io distribution requested by the project owner |
-| Current revision | 0.3 — 2026-12-07; project-local skill installation and MCP-first generation fallback requested by the project owner |
+| Current revision | 0.5 — 2026-12-07; crates.io publication under the renamed package `image-generator-mcp` |
 | Revision 0.3 approval | Approved by the project owner on 2026-12-07 for implementation across all four follow-on sprints. Publication and live provider calls still require separate approval. |
 | Revision 0.4 | 2026-12-07 — agent-driven output placement: the embedded agent proposes the project-relative output path through the private tool's `output` argument; Rust validates and confines it. The private tool is renamed `generate_image`. |
+| Revision 0.5 | 2026-12-07 — crates.io release: the package is renamed to `image-generator-mcp` (the executable stays `image-generator`) and published as v0.1.0 at https://crates.io/crates/image-generator-mcp. |
 
 ## 1. Purpose and scope
 
@@ -81,6 +82,7 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 ### FR-DIST-001 — Cargo Installation
 
 + The release SHALL be distributed on crates.io under an available, owner-approved package name. Cargo installation SHALL provide the `image-generator` executable, runnable outside the source checkout when Cargo's bin directory is on `PATH`.
++ The approved package name SHALL be `image-generator-mcp`; the executable SHALL remain `image-generator`. The release SHALL be published at https://crates.io/crates/image-generator-mcp.
 + The release SHALL document the actual crate name, install command, minimum supported Rust version and verified platforms. Verify installation from the published registry version before declaring distribution complete.
 
 ### FR-DIST-002 — Project Skill Installation
@@ -113,4 +115,4 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 - Proposed built-in thinking model: `deepseek/deepseek-v4.1-flash-1017`. OpenRouter advertises tool calling for this model; verify actual Rig delegation before release.
 - The MCP client/launcher must start the binary in the intended project directory. The server does not infer a root from the executable location or from MCP client root announcements.
 - Model and provider capabilities change. The public tool schema does not guarantee that every OpenRouter model accepts every `size` or `quality` value.
-- `image-generator-mcp` is a candidate registry name, not a commitment; `image-generator` is already taken on crates.io. The package name, release version, license, and supported target list remain subject to owner and release verification. This revision does not authorize a registry upload or live provider call.
+- The crate is published on crates.io as `image-generator-mcp` v0.1.0 at https://crates.io/crates/image-generator-mcp, providing the `image-generator` executable. `image-generator` was already taken on crates.io by an unrelated project, so the package name differs from the executable name.
