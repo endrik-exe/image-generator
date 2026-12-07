@@ -5,10 +5,24 @@ edition = "2024"
 description = "Local Rust CLI hosting a stdio MCP server that generates one verified project-local image via OpenRouter"
 license = "MIT"
 rust-version = "1.95"
+readme = "README.md"
+repository = "https://github.com/endrik-exe/image-generator"
+keywords = ["mcp", "image-generation", "openrouter", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+exclude = [
+    ".plan/",
+    ".ai/",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+]
 
 [lib]
 name = "image_generator"
 path = "src/lib.rs"
+
+[[bin]]
+name = "image-generator"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
@@ -16,6 +30,7 @@ async-trait = "0.1"
 base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }
 dirs = "7"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 infer = "0.22"
 inquire = "0.9"
 keyring = { version = "4", default-features = false, features = ["v1"] }
@@ -28,6 +43,9 @@ serde_json = "1"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 rig = { version = "0.47", default-features = false, features = ["agent", "reqwest", "rustls", "test-utils"] }

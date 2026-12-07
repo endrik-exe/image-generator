@@ -1,16 +1,30 @@
-# Image Generator MCP
+# Image Generator
 
-A local Rust CLI that hosts a **stdio MCP server** exposing a single
-`generate-image` tool. Each call enriches a frontend image brief through a
-request-scoped Rig agent, renders exactly one image via the OpenRouter Images
-API, verifies the returned bytes, and atomically publishes the result inside
-the client's project folder.
+A local Rust CLI that generates one verified project-local image via the
+OpenRouter Images API. It runs in two modes:
 
-The server never opens a listening socket, never writes outside the startup
+- **stdio MCP server** exposing a single `generate-image` tool, and
+- **one-shot CLI** (`-p` / `--prompt`) that generates without MCP.
+
+Both modes enrich a frontend image brief through a request-scoped Rig agent,
+render exactly one image, verify the returned bytes actually decode, and
+atomically publish the result inside the authorized project folder.
+
+The binary never opens a listening socket, never writes outside the authorized
 project root, and never exposes credentials, prompts, provider payloads, or
 image bytes over the protocol or in logs.
 
-## Build
+## Install
+
+```sh
+cargo install image-generator-mcp --locked
+```
+
+This installs the `image-generator` executable. Make sure Cargo's bin directory
+is on your `PATH` (typically `~/.cargo/bin` on Unix or
+`%USERPROFILE%\.cargo\bin` on Windows).
+
+## Build from source
 
 ```sh
 cargo build --release --locked
@@ -26,9 +40,33 @@ The binary is `target/release/image-generator` (`.exe` on Windows).
 | `image-generator --help` | Print help and exit 0. |
 | `image-generator --config` | Run the interactive setup wizard, then exit. |
 | `image-generator --mcp` | Serve MCP over stdio using the startup working directory as the project root. |
+| `image-generator -p <PROMPT>` | Generate one image without MCP or interactive prompts. |
+| `image-generator --add-skill` | Install the bundled project skill offline, then exit. |
 
-`--mcp` and `--config` are mutually exclusive. Unknown flags (including the
-obsolete `--http`) are rejected before startup.
+The modes are mutually exclusive. Unknown flags (including the obsolete
+`--http`) are rejected before startup.
+
+## One-shot CLI generation
+
+```sh
+image-generator -p 'Create a landing-page hero.' --project-dir 'C:\work\site' --output-dir 'web\assets'
+```
+
+- `-p` / `--prompt <PROMPT>` — the image brief (nonblank, ≤ 32,000 characters).
+- `--project-dir <DIR>` — the project root (defaults to the startup working
+  directory). Must be an existing directory.
+- `--output-dir <RELATIVE_DIR>` — the project-relative output directory. This
+  wins over any placement instruction in the prompt.
+
+Without `--output-dir`, the prompt must name an exact project-relative
+directory (for example, `` save under `web/assets/marketing` ``) or ask the
+agent to choose a suitable existing directory. A missing directory is created
+only when the user named that exact path; an inferred directory must already
+exist. When no destination can be authorized, the CLI exits nonzero with
+guidance before rendering or writing anything.
+
+On success the verified saved path is printed to stdout and the exit status is
+zero. Failures print an actionable diagnostic to stderr and exit nonzero.
 
 ## Configuration
 
@@ -59,6 +97,20 @@ OPENROUTER_API_KEY=sk-... image-generator --mcp
 
 If no key is available (neither the environment variable nor the credential
 store), `--mcp` fails with a redacted diagnostic and no interactive prompt.
+
+## Project skill installation
+
+```sh
+image-generator --add-skill
+```
+
+This installs the bundled Agent Skill at
+`.agents/skills/image-generator/SKILL.md` under the current working directory.
+It works offline, without Cargo or OpenRouter credentials, and never
+overwrites a customized skill file. The installed skill prefers a compatible
+`generate-image` MCP tool, falls back to the `image-generator` CLI, and only
+bootstraps the CLI with `cargo install` when it is missing and Cargo is
+available.
 
 ## MCP client configuration
 

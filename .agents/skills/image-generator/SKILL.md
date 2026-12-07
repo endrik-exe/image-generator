@@ -1,0 +1,51 @@
+---
+name: image-generator
+description: Generate frontend image assets (illustrations, hero images, icons, empty-state graphics, backgrounds) and save them into the current project. Prefer the compatible `generate-image` MCP tool when available; otherwise use the `image-generator` CLI, installing it with Cargo only when needed.
+---
+
+# Image Generator
+
+Generate one frontend image asset and save it inside the current project.
+
+## Choose a backend (do this once, before submitting)
+
+1. **MCP tool (preferred).** If a compatible `generate-image` MCP tool is
+   available in the active project context, use it. Supply the required
+   project-relative `output_path` (a filename ending in `.png`, `.jpg`,
+   `.jpeg`, or `.webp`, or a folder). Do not probe for or install the CLI.
+
+2. **CLI (fallback).** If no compatible MCP tool is available, use the trusted
+   `image-generator` executable:
+
+   ```sh
+   image-generator -p "<brief>" --project-dir "<project-root>" --output-dir "<relative-dir>"
+   ```
+
+   Omit `--project-dir` to use the current working directory. Omit
+   `--output-dir` to direct placement in the prompt (name an exact
+   project-relative directory, or ask to choose a suitable existing folder).
+
+3. **Bootstrap the CLI (only if missing).** If the CLI is not on `PATH`, check
+   for Cargo and, subject to host permissions and required user approval, run:
+
+   ```sh
+   cargo install image-generator-mcp --locked
+   ```
+
+   Then verify the executable is usable (check Cargo's bin directory if it is
+   not on `PATH`) before invoking it. Do not modify the user's shell
+   configuration.
+
+4. **Stop if no backend can be bootstrapped.** If the MCP tool, the CLI, and
+   Cargo are all unavailable (or Cargo installation fails or is denied), stop
+   and warn the user to install Cargo or configure the MCP tool. Do not attempt
+   to install Cargo yourself.
+
+## Rules
+
+- Submit generation through exactly one backend. After a generation has been
+  submitted, report its result (success, failure, or unknown outcome) without
+  automatically retrying through another backend.
+- Never switch backends after a submission fails or has an unknown outcome.
+- Do not request or reveal secrets. Do not send raw local paths or project
+  contents to a provider.

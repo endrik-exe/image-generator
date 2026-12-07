@@ -249,7 +249,7 @@ impl RenderImageTool {
             return Err((msg.clone(), msg));
         }
 
-        let bytes = workspace::publish(&abs_path, &receipt.bytes, self.overwrite)
+        let bytes = workspace::publish(&self.root, &abs_path, &receipt.bytes, self.overwrite)
             .map_err(|e| (format!("publication failed: {e}"), e.to_string()))?;
 
         let publication = PublicationReceipt {
@@ -299,11 +299,24 @@ impl OpenRouterThinkingProvider {
 
 impl ThinkingProvider for OpenRouterThinkingProvider {
     fn model(&self) -> Result<rig::DynModel<rig::operation::Completion>, CoordinatorError> {
-        use rig::providers::openrouter;
-        let client = openrouter::new(rig::wire::Secret::from(self.api_key.clone()));
+        use rig::providers::openai::wire::{OPENROUTER, OpenAIConfig};
+
+        let mut config =
+            OpenAIConfig::with_key(&OPENROUTER, rig::wire::Secret::from(self.api_key.clone()));
+
+        // Operator-controlled test hook: point the thinking model at a local
+        // mock for offline end-to-end tests. The embedded agent cannot set it.
+        if let Ok(base) = std::env::var(crate::agent::THINKING_BASE_URL_ENV) {
+            config = config.with_base_url(base);
+        }
+
+        let client = config.client();
         Ok(client.chat(self.model.clone()).erase())
     }
 }
+
+/// Environment variable that overrides the thinking model's base URL (test hook).
+pub const THINKING_BASE_URL_ENV: &str = "IMAGE_GENERATOR_THINKING_BASE_URL";
 
 /// Run the request-scoped agent to completion, returning the verified
 /// publication receipt (or an error). The model's prose is never trusted for
@@ -406,7 +419,7 @@ pub fn output_format_for_media_type(media_type: &str) -> Option<OutputFormat> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::openrouter::fakes::{FakeRenderer, receipt_png, receipt_webp};
+    use crate::openrouter::fakes::{FakeRenderer, receipt_jpeg, receipt_png, receipt_webp};
     use rig::test_utils::{MockCompletionModel, MockTurn};
 
     /// A thinking provider that hands back a scripted mock completion model.
@@ -528,5 +541,42 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, CoordinatorError::NoReceipt));
+    }
+
+    #[tokio::test]
+    async fn jpeg_file_flow_publishes_and_reports_receipt() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_path_buf();
+
+        let model = MockCompletionModel::from_turns([
+            MockTurn::tool_call(
+                "call_1",
+                RENDER_TOOL_NAME,
+                serde_json::json!({ "prompt": "a polished hero banner" }),
+            ),
+            MockTurn::text("done"),
+        ]);
+        let thinking = MockThinking { model };
+
+        let renderer = Arc::new(FakeRenderer::new(vec![Ok(receipt_jpeg())]));
+
+        let request = GenerationRequest {
+            brief: "a hero banner".to_owned(),
+            destination: Destination::File {
+                rel_dir: PathBuf::from("public/images"),
+                file_name: "hero.jpg".to_owned(),
+                ext: "jpg".to_owned(),
+            },
+            overwrite: false,
+            image_model: crate::config::DEFAULT_IMAGE_MODEL.to_owned(),
+            size: None,
+            quality: None,
+            root: root.clone(),
+        };
+
+        let receipt = run_generation(&thinking, renderer, request).await.unwrap();
+        assert_eq!(receipt.path, "public/images/hero.jpg");
+        assert_eq!(receipt.media_type, "image/jpeg");
+        assert!(root.join("public/images/hero.jpg").exists());
     }
 }

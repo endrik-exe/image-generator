@@ -15,6 +15,11 @@ use crate::workspace::OutputFormat;
 /// OpenRouter Images API endpoint.
 pub const IMAGES_ENDPOINT: &str = "https://openrouter.ai/api/v1/images";
 
+/// Environment variable that overrides the Images API endpoint. This is an
+/// operator-controlled test hook (used by offline integration tests to point
+/// the renderer at a local mock); the embedded agent can never set it.
+pub const IMAGES_ENDPOINT_ENV: &str = "IMAGE_GENERATOR_IMAGES_ENDPOINT";
+
 /// Connection and total request timeouts. A finite cap guarantees a bounded run
 /// and a definite (not unlimited) wait on the provider.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -137,9 +142,12 @@ impl Renderer for ReqwestRenderer {
             body["quality"] = serde_json::Value::String(quality.clone());
         }
 
+        let endpoint =
+            std::env::var(IMAGES_ENDPOINT_ENV).unwrap_or_else(|_| IMAGES_ENDPOINT.to_owned());
+
         let response = self
             .client
-            .post(IMAGES_ENDPOINT)
+            .post(endpoint)
             .bearer_auth(&self.api_key)
             .json(&body)
             .send()
@@ -296,7 +304,23 @@ pub(crate) mod fakes {
     /// A valid 1x1 PNG for tests (a minimal, infer-recognizable PNG).
     pub fn valid_png() -> Vec<u8> {
         // 1x1 transparent PNG.
-        let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        let b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/cetH5QAAAABJRU5ErkJggg==";
+        base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap()
+    }
+
+    /// A valid 1x1 JPEG for tests.
+    pub fn valid_jpeg() -> Vec<u8> {
+        let b64 = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxyiiiv3E8w//Z";
+        base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap()
+    }
+
+    /// A valid 1x1 WebP for tests (decodable by the `image` crate).
+    pub fn valid_webp() -> Vec<u8> {
+        let b64 = "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoBAAEAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=";
         base64::engine::general_purpose::STANDARD
             .decode(b64)
             .unwrap()
@@ -312,13 +336,14 @@ pub(crate) mod fakes {
         }
     }
 
-    /// A minimal, infer-recognizable WebP (RIFF header + `WEBP` fourcc).
-    pub fn valid_webp() -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(12);
-        bytes.extend_from_slice(b"RIFF");
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-        bytes.extend_from_slice(b"WEBP");
-        bytes
+    pub fn receipt_jpeg() -> RenderReceipt {
+        RenderReceipt {
+            model: crate::config::DEFAULT_IMAGE_MODEL.to_owned(),
+            media_type: "image/jpeg".to_owned(),
+            bytes: valid_jpeg(),
+            created: None,
+            usage: None,
+        }
     }
 
     pub fn receipt_webp() -> RenderReceipt {
@@ -411,5 +436,22 @@ mod tests {
             },
         );
         assert!(receipt_result.is_err());
+    }
+
+    #[test]
+    fn decode_accepts_jpeg() {
+        let b64 = base64::engine::general_purpose::STANDARD.encode(fakes::valid_jpeg());
+        let receipt = decode_receipt(
+            "openai/gpt-image-2",
+            ProviderResponse {
+                data: vec![ProviderImage {
+                    b64_json: Some(b64),
+                }],
+                created: None,
+                usage: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(receipt.media_type, "image/jpeg");
     }
 }

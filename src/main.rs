@@ -14,7 +14,7 @@ fn main() {
     }
 
     let rt = tokio::runtime::Runtime::new().expect("failed to build tokio runtime");
-    if let Err(e) = rt.block_on(startup::run(mode)) {
+    if let Err(e) = rt.block_on(startup::run(cli)) {
         eprintln!("error: {e:#}");
         std::process::exit(1);
     }

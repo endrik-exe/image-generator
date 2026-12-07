@@ -1,10 +1,13 @@
-//! Destination parsing, root confinement, and atomic publication.
+//! Destination parsing, root confinement, image verification, and atomic
+//! publication.
 //!
 //! This module owns everything that touches the filesystem. It has no
 //! dependency on the agent, MCP, or OpenRouter adapters.
 //!
-//! Confinement relies on platform-safe symlink/junction resolution at each
-//! step, not on a "prefix check" of a string. Reparse points are rejected.
+//! Confinement relies on platform-safe symlink/junction/reparse-point
+//! resolution at each step, not on a "prefix check" of a string. Reparse
+//! points are rejected during traversal, directory creation, staging, and
+//! commit.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -113,6 +116,8 @@ pub enum WorkspaceError {
     Io(String),
     #[error("destination name {0} is reserved on this platform")]
     ReservedName(String),
+    #[error("the rendered image is invalid: {0}")]
+    InvalidImage(String),
 }
 
 /// Parse a project-relative `output_path` (accepting `/` and `\` separators).
@@ -269,9 +274,41 @@ pub fn validate_stem(stem: &str) -> Result<String, WorkspaceError> {
     Ok(stem.to_owned())
 }
 
+/// True when `path` is a symlink, junction, or other reparse point.
+///
+/// On Windows this uses `GetFileAttributesW`, which reports the
+/// `FILE_ATTRIBUTE_REPARSE_POINT` bit for both symlinks and junctions (the
+/// latter are not reported as symlinks by `symlink_metadata`). On other
+/// platforms a symlink check is sufficient.
+#[cfg(windows)]
+pub fn is_reparse_point(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
+    };
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
+    if attrs == INVALID_FILE_ATTRIBUTES {
+        return false;
+    }
+    (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+#[cfg(not(windows))]
+pub fn is_reparse_point(path: &Path) -> bool {
+    path.symlink_metadata()
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
 /// Build the final relative path (using `/`) and its absolute path under the
 /// canonical project root, after re-verifying that the resolved parent stays
-/// inside the root.
+/// inside the root and contains no reparse points.
 pub fn resolve_absolute(
     root: &Path,
     destination: &Destination,
@@ -303,16 +340,9 @@ pub fn resolve_absolute(
         match comp {
             Component::Normal(seg) => {
                 let next = cur.join(seg);
-                if next
-                    .symlink_metadata()
-                    .map(|m| m.file_type().is_symlink())
-                    .unwrap_or(false)
-                {
+                if is_reparse_point(&next) {
                     return Err(WorkspaceError::UnsafeLink);
                 }
-                // Windows junction/reparse point surfaces as a symlink-like
-                // or directory-reparse entry; treat any symlink metadata as a
-                // refusal. Directories are allowed.
                 cur = next;
             }
             Component::CurDir => {}
@@ -322,11 +352,7 @@ pub fn resolve_absolute(
 
     // Final entry must not already be a link either.
     let final_path = cur.join(rel.file_name().expect("final name"));
-    if final_path
-        .symlink_metadata()
-        .map(|m| m.file_type().is_symlink())
-        .unwrap_or(false)
-    {
+    if is_reparse_point(&final_path) {
         return Err(WorkspaceError::UnsafeLink);
     }
 
@@ -354,11 +380,80 @@ pub fn check_existing(final_path: &Path) -> bool {
     final_path.symlink_metadata().is_ok()
 }
 
-/// Atomically publish verified bytes to `final_path`.
+/// Verify that `bytes` decode as an image of the requested format.
 ///
-/// Bytes are staged into a temporary file **in the destination directory** (so
-/// the filesystem is guaranteed to be the same), flushed and synced, then
-/// published with a single atomic step:
+/// This is a full decode (not just a magic-byte sniff), so a truncated or
+/// otherwise corrupt payload is refused before publication.
+pub fn verify_image_bytes(bytes: &[u8], format: OutputFormat) -> Result<(), WorkspaceError> {
+    let expected = match format {
+        OutputFormat::Png => image::ImageFormat::Png,
+        OutputFormat::Jpeg => image::ImageFormat::Jpeg,
+        OutputFormat::Webp => image::ImageFormat::WebP,
+    };
+
+    let guessed = image::guess_format(bytes)
+        .map_err(|_| WorkspaceError::InvalidImage("unrecognized image bytes".to_owned()))?;
+
+    if guessed != expected {
+        return Err(WorkspaceError::InvalidImage(format!(
+            "provider returned {guessed:?} but the destination requires {expected:?}"
+        )));
+    }
+
+    image::load_from_memory(bytes)
+        .map_err(|e| WorkspaceError::InvalidImage(format!("image failed to decode: {e}")))?;
+
+    Ok(())
+}
+
+/// Create `dir` (and any missing parents) beneath `root`, refusing reparse
+/// points at every step. `dir` must already be under `root`.
+fn create_dir_all_confined(root: &Path, dir: &Path) -> Result<(), WorkspaceError> {
+    let rel = dir
+        .strip_prefix(root)
+        .map_err(|_| WorkspaceError::UnsafeLink)?;
+
+    let mut cur = root.to_path_buf();
+    for comp in rel.components() {
+        let Component::Normal(seg) = comp else {
+            return Err(WorkspaceError::UnsafePath(format!("{comp:?}")));
+        };
+        let next = cur.join(seg);
+        match next.symlink_metadata() {
+            Ok(_) => {
+                if is_reparse_point(&next) {
+                    return Err(WorkspaceError::UnsafeLink);
+                }
+                if !next.is_dir() {
+                    return Err(WorkspaceError::Io(format!(
+                        "{} exists but is not a directory",
+                        next.display()
+                    )));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::create_dir(&next).map_err(|e| {
+                    WorkspaceError::Io(format!("create directory {}: {e}", next.display()))
+                })?;
+            }
+            Err(e) => {
+                return Err(WorkspaceError::Io(format!(
+                    "inspect {}: {e}",
+                    next.display()
+                )));
+            }
+        }
+        cur = next;
+    }
+    Ok(())
+}
+
+/// Atomically publish verified bytes to `final_path`, confined to `root`.
+///
+/// The bytes are verified to decode in the destination format, then staged
+/// into a temporary file **in the destination directory** (so the filesystem
+/// is guaranteed to be the same), flushed and synced, then published with a
+/// single atomic step:
 ///
 /// * no-clobber uses [`std::fs::hard_link`] (`CreateHardLinkW` on Windows,
 ///   `linkat` on Unix), which fails atomically when the target already exists —
@@ -367,20 +462,36 @@ pub fn check_existing(final_path: &Path) -> bool {
 ///   previous file intact until the exact moment of replacement.
 ///
 /// Neither path opens an existing image for in-place truncation.
-pub fn publish(final_path: &Path, bytes: &[u8], overwrite: bool) -> Result<u64, WorkspaceError> {
+pub fn publish(
+    root: &Path,
+    final_path: &Path,
+    bytes: &[u8],
+    overwrite: bool,
+) -> Result<u64, WorkspaceError> {
     use std::io::Write;
 
     let parent = final_path
         .parent()
         .ok_or_else(|| WorkspaceError::Io("destination has no parent directory".to_owned()))?;
 
-    std::fs::create_dir_all(parent)
-        .map_err(|e| WorkspaceError::Io(format!("create dir {}: {e}", parent.display())))?;
+    // Create missing directories safely, re-verifying reparse points.
+    create_dir_all_confined(root, parent)?;
 
+    // Verify the bytes actually decode in the destination format.
     let ext = final_path
         .extension()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "tmp".to_owned());
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let format = OutputFormat::from_extension(&ext)
+        .ok_or_else(|| WorkspaceError::BadExtension(ext.clone()))?;
+    verify_image_bytes(bytes, format)?;
+
+    // Re-check the final entry right before commit (a concurrent change could
+    // have swapped it for a link after preflight).
+    if is_reparse_point(final_path) {
+        return Err(WorkspaceError::UnsafeLink);
+    }
 
     // Stage beside the destination on the same volume. The staged file is a
     // temporary hard-link source; its own name is removed after publication.
@@ -545,8 +656,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("out.webp");
         std::fs::write(&p, b"original").unwrap();
-        let bytes = b"new-image-bytes";
-        let err = publish(&p, bytes, false).unwrap_err();
+        let bytes = crate::openrouter::fakes::valid_webp();
+        let err = publish(dir.path(), &p, &bytes, false).unwrap_err();
         assert!(matches!(err, WorkspaceError::Collision));
         assert_eq!(std::fs::read(&p).unwrap(), b"original");
     }
@@ -556,16 +667,59 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("out.webp");
         std::fs::write(&p, b"original").unwrap();
-        publish(&p, b"new-image-bytes", true).unwrap();
-        assert_eq!(std::fs::read(&p).unwrap(), b"new-image-bytes");
+        publish(
+            dir.path(),
+            &p,
+            &crate::openrouter::fakes::valid_webp(),
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            crate::openrouter::fakes::valid_webp()
+        );
     }
 
     #[test]
     fn publish_creates_missing_directories() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("nested/deep/out.webp");
-        publish(&p, b"data", false).unwrap();
-        assert_eq!(std::fs::read(&p).unwrap(), b"data");
+        publish(
+            dir.path(),
+            &p,
+            &crate::openrouter::fakes::valid_webp(),
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(&p).unwrap(),
+            crate::openrouter::fakes::valid_webp()
+        );
+    }
+
+    #[test]
+    fn publish_rejects_invalid_image_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("out.webp");
+        let err = publish(dir.path(), &p, b"not an image", false).unwrap_err();
+        assert!(matches!(err, WorkspaceError::InvalidImage(_)));
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn publish_rejects_format_mismatch() {
+        let dir = tempfile::tempdir().unwrap();
+        // PNG bytes written to a .webp destination must be refused.
+        let p = dir.path().join("out.webp");
+        let err = publish(
+            dir.path(),
+            &p,
+            &crate::openrouter::fakes::valid_png(),
+            false,
+        )
+        .unwrap_err();
+        assert!(matches!(err, WorkspaceError::InvalidImage(_)));
+        assert!(!p.exists());
     }
 
     #[test]
@@ -576,5 +730,25 @@ mod tests {
         };
         let (_, abs) = resolve_absolute(tmp.path(), &d, Some("hero-marketplace")).unwrap();
         assert_eq!(abs, tmp.path().join("imgs").join("hero-marketplace.webp"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_junction_in_destination_parent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        // `public` is a real dir; `public/images` is a junction to outside.
+        let public = tmp.path().join("public");
+        std::fs::create_dir(&public).unwrap();
+        let link = public.join("images");
+        crate::test_support::make_junction(outside.path(), &link).unwrap();
+
+        let d = Destination::File {
+            rel_dir: PathBuf::from("public/images"),
+            file_name: "hero.webp".to_owned(),
+            ext: "webp".to_owned(),
+        };
+        let err = resolve_absolute(tmp.path(), &d, None).unwrap_err();
+        assert!(matches!(err, WorkspaceError::UnsafeLink));
     }
 }
