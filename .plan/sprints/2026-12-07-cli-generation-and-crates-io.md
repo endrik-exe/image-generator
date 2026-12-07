@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-07 |
-| Status | Execution plan aligned with PRD revision 0.3; runtime implementation and publication pending |
+| Status | PRD revision 0.3 approved for implementation across all four sprints; runtime implementation and publication pending |
 | Baseline | Commit `4b964d0`; extends the [kickoff plan](2026-12-06-image-generator-kickoff-to-release.md) rather than restarting at Cargo initialization |
 | Governing references | [PRD](../prd.md), [specification set](../specs/README.md), [architecture](../../ARCHITECTURE.md), [CLI standard](../../.ai/standards/rust-cli.md), [local generation rules](../../.ai/rules/local-generation.md) |
 | Release outcome | A user installs the crate with Cargo, runs `image-generator -p ...` without MCP, or installs a project-local skill with `--add-skill`. `--config` and `--mcp` continue to work. |

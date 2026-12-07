@@ -9,6 +9,7 @@
 | Sources | Project owner's brief and follow-up decisions |
 | Revision 0.2 | 2026-12-07 — standalone CLI generation, directory-aware placement, and crates.io distribution requested by the project owner |
 | Current revision | 0.3 — 2026-12-07; project-local skill installation and MCP-first generation fallback requested by the project owner |
+| Revision 0.3 approval | Approved by the project owner on 2026-12-07 for implementation across all four follow-on sprints. Publication and live provider calls still require separate approval. |
 
 ## 1. Purpose and scope
 
