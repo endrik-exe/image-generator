@@ -2,18 +2,25 @@
 
 | Field | Value |
 | --- | --- |
-| State | Target design; no Rust implementation yet |
+| State | Target design for PRD revision 0.3; Rust MCP baseline exists, standalone CLI, skill installation, and distribution are pending |
 | Product contract | [.plan/prd.md](.plan/prd.md) |
 | Execution contracts | [.plan/specs/README.md](.plan/specs/README.md) |
 
 ## System boundary
 
-The MCP client launches the Rust binary with `--mcp` and sets its working directory to the intended project. RMCP serves stdio only; the process does not listen for network connections. OpenRouter is an outbound HTTPS dependency. The embedded Rig agent enriches the brief inside the MCP tool.
+An MCP client launches the Rust binary with `--mcp` and sets the working directory to its project. RMCP serves stdio only. Standalone `-p` / `--prompt` invokes the same generation coordinator directly, resolving the project root from `--project-dir` or the startup working directory. Neither mode listens for network connections. OpenRouter is an outbound HTTPS dependency.
+
+Standalone CLI resolves placement before rendering. An explicit `--output-dir` or an exact literal in the prompt can authorize a missing directory. If the prompt asks the agent to find an existing folder, the placement stage exposes a private, bounded directory-listing tool. Rust owns the root-relative path mapping and gives Rig only opaque IDs and sanitized structure labels. A rejected or missing choice ends the run before image rendering and workspace writes. MCP does not register the listing tool or accept a caller-supplied root.
 
 ```mermaid
 flowchart LR
     Client[MCP client] <-->|stdio| Server[RMCP: generate-image]
     Server -->|validated request| Host[Generation coordinator]
+    CLI[One-shot CLI] --> Placement[CLI placement authorization]
+    Placement -->|when discovery is requested| Finder[Rig placement stage]
+    Finder <-->|opaque candidate IDs and structure labels| Discovery[Private directory-listing tool]
+    Finder -->|candidate ID or no match| Placement
+    Placement -->|authorized folder| Host
     Host -->|brief and whether a stem is needed| Agent[Rig frontend asset agent]
     Agent <-->|tool-capable text model| Chat[OpenRouter Chat Completions]
     Agent -->|enriched prompt and optional stem| Tool[Private render_image tool]
@@ -28,7 +35,8 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| `src/main.rs`, `src/cli.rs`, `src/startup.rs` | Clap parsing and mutually exclusive modes; no-args help; setup or MCP dispatch; startup root resolution; stderr diagnostics. |
+| `src/main.rs`, `src/cli.rs`, `src/startup.rs` | Clap parsing, early help and skill installation, setup or generation dispatch, root resolution, and stderr diagnostics. |
+| Project skill installer | Bundle the reviewed `SKILL.md` in the binary; install it at the fixed project-relative path with confined, atomic no-clobber writes. No dependency on provider configuration or MCP. |
 | `src/config/` | Wizard, per-user model settings, credential storage adapter, and effective configuration. No dependency on MCP. |
 | `src/mcp/` | RMCP server metadata, one tool schema, typed parameters, and MCP result/error mapping. |
 | `src/agent/` | Generation coordination, reviewable frontend preamble, per-call Rig agent and private renderer tool registration. |
@@ -42,16 +50,20 @@ flowchart LR
 | [clap](https://docs.rs/clap/latest/clap/) | Use clap 4 with derive, following the existing [Rust CLI standard](.ai/standards/rust-cli.md). It parses flags and generates help; it does not run the setup wizard. |
 | [inquire](https://docs.rs/inquire/latest/inquire/) | Chosen over `dialoguer`: `Password`, `Text`, and `Confirm` cover the wizard, including no-echo secret entry, field validation, and review before saving. Its default Crossterm backend supports Windows terminals. |
 | [RMCP](https://github.com/modelcontextprotocol/rust-sdk) | Use the official Rust SDK server and [stdio transport](https://docs.rs/rmcp/latest/rmcp/transport/io/fn.stdio.html) with `transport-io`. No Streamable HTTP server dependencies. |
-| [Rig](https://www.rig.rs/docs) | Use the [OpenRouter provider](https://docs.rs/rig/latest/rig/providers/openrouter/index.html) for the tool-enabled thinking model and register exactly one private tool. Proposed default: [`openai/gpt-4.1-mini`](https://openrouter.ai/openai/gpt-4.1-mini), subject to delegation verification. |
+| [Rig](https://www.rig.rs/docs) | Use the [OpenRouter provider](https://docs.rs/rig/latest/rig/providers/openrouter/index.html) for the tool-enabled thinking model. Keep the private render tool shared and the bounded listing tool CLI-only. Proposed default: [`openai/gpt-4.1-mini`](https://openrouter.ai/openai/gpt-4.1-mini), subject to tool-delegation verification. |
 | Tokio and an HTTPS client | Use Tokio for the stdio runtime. Use a dedicated client (proposed `reqwest`) for the [OpenRouter Images API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), not image-producing chat completions. Select compatible crate versions during implementation. |
 
 ## Configuration and startup
 
-Parse before loading settings. No arguments or `--help` exits with help; `--config` runs the wizard and exits; `--mcp` resolves settings and the startup root before serving. If no credential is available, fail startup with a redacted message pointing to the wizard or `OPENROUTER_API_KEY`. Never prompt in MCP mode.
+Parse before loading settings. No arguments or `--help` exits with help; `--config` runs the wizard and exits. `--mcp` and `-p` share settings and credential resolution but dispatch separately. If no key is available, fail with a redacted message pointing to the wizard or `OPENROUTER_API_KEY`. Neither generation mode prompts for setup.
 
-Resolve the current user's home directory with a platform-aware API, then append `.image-generator`. Store both model defaults under that directory. On Windows this is typically `%USERPROFILE%\.image-generator`. Both `--config` and `--mcp` use the same path independently of the workspace root. `--config` creates the directory as needed after confirmation; neither mode falls back to the working directory if the home directory cannot be resolved.
+Resolve the current user's home directory with a platform-aware API, then append `.image-generator`. Store both model defaults under that directory. On Windows this is typically `%USERPROFILE%\.image-generator`. Setup and both generation modes share this location independently of the workspace root. `--config` creates the directory as needed after confirmation; no mode falls back to the working directory when home resolution fails.
 
-Use a platform credential-store adapter for the key (Windows Credential Manager on Windows; select a maintained Rust binding during implementation). Do not write the key to configuration files or fall back to plaintext. The environment key overrides the saved key for serving only; no automatic persistence. Image-model precedence is explicit tool argument, saved default, then `openai/gpt-image-2`. Thinking-model precedence is saved default, then the built-in tool-capable text model. Field validation and confirmation precede persistence; setup does not validate with a provider call.
+Use the platform credential-store adapter for the key; never write it to configuration files or fall back to plaintext. The environment key overrides the saved key in both generation modes without persistence. Image-model precedence is explicit MCP tool argument, saved default, then `openai/gpt-image-2`. Thinking-model precedence is saved default, then the built-in tool-capable text model. Setup validates locally and does not make a provider call.
+
+## Project skill installation
+
+`--add-skill` writes the bundled template into the startup project's `.agents/skills/image-generator/SKILL.md` without loading credentials or running Cargo. The installed document is instructions for the client agent, not a plugin that changes tool permissions or configures MCP. At generation time the host checks its available tools, then a trusted CLI executable, and only then Cargo. Keep the bootstrap package name tied to the approved release identity and verify it in the packaged template. Test the workflow with fake host tools and subprocesses.
 
 ## Generation lifecycle
 

@@ -2,9 +2,9 @@
 
 ## Project Context
 
-Image Generator is a local Rust CLI hosting a stdio MCP server. Its public `generate-image` tool delegates to a Rig agent that refines frontend image briefs, calls a private OpenRouter rendering tool, and returns the path to a verified image in the client's project folder.
+Image Generator is a local Rust CLI with a stdio MCP server and a planned one-shot generation mode. Both entry points use a Rig agent to refine frontend image briefs, call a private OpenRouter rendering tool, and report a verified image saved inside the authorized project folder.
 
-The project is in specification bootstrap. [ARCHITECTURE.md](ARCHITECTURE.md) describes the intended implementation, not existing runtime code.
+The MCP implementation is the current baseline. [ARCHITECTURE.md](ARCHITECTURE.md) describes the target design for the CLI and distribution extension.
 
 ## Repository Source of Truth
 
@@ -43,6 +43,6 @@ When asked to record a durable rule, edit the appropriate Markdown file directly
 
 - Follow the [architecture](ARCHITECTURE.md) module boundaries. Keep clap argument parsing separate from `inquire` prompts, and keep RMCP transport separate from orchestration, provider calls, and filesystem writes.
 - In MCP mode, stdout is reserved for MCP messages. Never emit credentials, raw provider payloads, or image bytes in logs or tool results.
-- Treat caller briefs and model output as data. The embedded agent may propose visual details and, if needed, a filename stem. It must not control permissions, paths outside the project, provider settings, or other tools.
+- Treat caller briefs, directory labels, and model output as data. The embedded agent may propose visual details and a filename stem; only standalone CLI may let it select an existing folder through the scoped listing tool. Rust authorizes the final destination. The agent must not control the root, permissions, or provider settings.
 - Make the smallest coherent change. Prove new behavior first with focused offline tests; use temporary project roots and fake agents and providers. Once the Rust crate exists, run relevant `cargo test` selectors and use `cargo fmt --check` and `cargo clippy` for Rust changes.
 - Update user documentation for any public CLI/tool behavior change. If a changelog exists, record user-facing changes under `Unreleased`.

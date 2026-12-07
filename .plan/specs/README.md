@@ -1,15 +1,19 @@
 # Image Generator MCP Specification Set
 
-These execution contracts derive from the [PRD](../prd.md). The initial registry has six current IDs and no retired IDs.
+These execution contracts derive from the [PRD](../prd.md). The registry has ten current IDs and no retired IDs. Existing IDs remain unchanged.
 
 | Area | ID | Execution specification |
 | --- | --- | --- |
 | `1-cli/` | `FR-CLI-001` | [Command Modes](1-cli/FR-CLI-001-Command-Modes.md) |
 | `1-cli/` | `FR-CLI-002` | [Interactive Configuration](1-cli/FR-CLI-002-Interactive-Configuration.md) |
+| `1-cli/` | `FR-CLI-003` | [Standalone Generation](1-cli/FR-CLI-003-Standalone-Generation.md) |
+| `1-cli/` | `FR-CLI-004` | [Directory-Aware Placement](1-cli/FR-CLI-004-Directory-Aware-Placement.md) |
 | `2-mcp/` | `FR-MCP-001` | [Tool Discovery and Invocation](2-mcp/FR-MCP-001-Tool-Discovery-and-Invocation.md) |
 | `3-image-generation/` | `FR-IMG-001` | [Brief Enrichment and Delegation](3-image-generation/FR-IMG-001-Brief-Enrichment-and-Delegation.md) |
 | `3-image-generation/` | `FR-IMG-002` | [OpenRouter Image Rendering](3-image-generation/FR-IMG-002-OpenRouter-Image-Rendering.md) |
 | `3-image-generation/` | `FR-IMG-003` | [Workspace Output and Reporting](3-image-generation/FR-IMG-003-Workspace-Output-and-Reporting.md) |
+| `4-distribution/` | `FR-DIST-001` | [Cargo Installation](4-distribution/FR-DIST-001-Cargo-Installation.md) |
+| `4-distribution/` | `FR-DIST-002` | [Project Skill Installation](4-distribution/FR-DIST-002-Project-Skill-Installation.md) |
 
 ## Specification lifecycle
 

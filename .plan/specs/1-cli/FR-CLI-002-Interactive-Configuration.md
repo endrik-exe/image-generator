@@ -37,10 +37,18 @@
 + WHEN the user cancels before confirmation
 + THEN the previous key and model settings remain intact
 
-### Requirement: Resolve settings for serving
+### Requirement: Resolve settings for generation and serving
 
 + A nonblank `OPENROUTER_API_KEY` SHALL override the key from secure storage without being persisted. The wizard SHALL NOT show or copy the environment value into storage automatically.
-+ Serving SHALL use saved model defaults when present. The built-in image default SHALL be `openai/gpt-image-2`; the built-in thinking default SHALL support the private tool call. The per-call image override is governed by [FR-IMG-002](../3-image-generation/FR-IMG-002-OpenRouter-Image-Rendering.md).
+- Serving SHALL use saved model defaults when present. The built-in image default SHALL be `openai/gpt-image-2`; the built-in thinking default SHALL support the private tool call. The per-call image override is governed by [FR-IMG-002](../3-image-generation/FR-IMG-002-OpenRouter-Image-Rendering.md).
++ Standalone CLI generation and MCP SHALL read the same per-user model defaults and resolve the key in the same order. The built-in image default SHALL be `openai/gpt-image-2`; the built-in thinking default SHALL support the private tool calls required in each mode. The MCP per-call image override is governed by [FR-IMG-002](../3-image-generation/FR-IMG-002-OpenRouter-Image-Rendering.md).
++ If no key is available in standalone mode, the CLI SHALL fail without prompting and point to `--config` or `OPENROUTER_API_KEY`.
+
+#### Scenario: Use the environment key for standalone generation
+
++ GIVEN a user has a saved key and supplies a different `OPENROUTER_API_KEY`
++ WHEN standalone generation reaches OpenRouter
++ THEN it authenticates with the environment key and leaves the saved key unchanged
 
 #### Scenario: Start with an environment key
 
