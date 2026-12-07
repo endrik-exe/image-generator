@@ -1,0 +1,37 @@
+[package]
+name = "image-generator"
+version = "0.1.0"
+edition = "2024"
+description = "Local Rust CLI hosting a stdio MCP server that generates one verified project-local image via OpenRouter"
+license = "MIT"
+rust-version = "1.95"
+
+[lib]
+name = "image_generator"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive", "env"] }
+dirs = "7"
+infer = "0.22"
+inquire = "0.9"
+keyring = { version = "4", default-features = false, features = ["v1"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+rig = { version = "0.47", default-features = false, features = ["agent", "reqwest", "rustls"] }
+rmcp = { version = "3", features = ["server", "transport-io"] }
+schemars = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+
+[dev-dependencies]
+rig = { version = "0.47", default-features = false, features = ["agent", "reqwest", "rustls", "test-utils"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
