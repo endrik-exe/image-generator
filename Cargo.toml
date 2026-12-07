@@ -1,5 +1,5 @@
 [package]
-name = "image-generator"
+name = "image-generator-mcp"
 version = "0.1.0"
 edition = "2024"
 description = "Local Rust CLI hosting a stdio MCP server that generates one verified project-local image via OpenRouter"

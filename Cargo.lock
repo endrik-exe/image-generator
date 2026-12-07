@@ -3205,7 +3205,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "image-generator"
+name = "image-generator-mcp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
