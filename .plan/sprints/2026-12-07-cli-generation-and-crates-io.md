@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-07 |
-| Status | PRD revision 0.3 approved for implementation across all four sprints; published to crates.io as `image-generator-mcp` v0.1.0 on 2026-12-07 |
+| Status | PRD revision 0.3 approved for implementation across all four sprints; published to crates.io as `image-generator-mcp` v0.1.0 on 2026-12-07. Next release is v0.1.1 (caller-supplied project styling in the bundled skill). |
 | Baseline | Commit `4b964d0`; extends the [kickoff plan](2026-12-06-image-generator-kickoff-to-release.md) rather than restarting at Cargo initialization |
 | Governing references | [PRD](../prd.md), [specification set](../specs/README.md), [architecture](../../ARCHITECTURE.md), [CLI standard](../../.ai/standards/rust-cli.md), [local generation rules](../../.ai/rules/local-generation.md) |
 | Release outcome | A user installs the crate with Cargo, runs `image-generator -p ...` without MCP, or installs a project-local skill with `--add-skill`. `--config` and `--mcp` continue to work. |

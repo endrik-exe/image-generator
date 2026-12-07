@@ -7,6 +7,21 @@ description: Generate frontend image assets (illustrations, hero images, icons, 
 
 Generate one frontend image asset and save it inside the current project.
 
+## Analyze the project's visual style first
+
+The embedded agent inside the MCP server cannot read the project, so it cannot
+discover the app's theme, colors, fonts, or component styles on its own. Before
+generating, inspect the project yourself and fold the relevant styling into the
+brief:
+
+- Theme colors and design tokens (primary/accent palette, dark mode, gradients).
+- Typography (font families, weights, sizes) and spacing/radius conventions.
+- Existing component styles (buttons, cards, nav, empty states) and icon style.
+- The intended placement and surrounding layout so the asset fits in.
+
+Pass these as concrete details in the `prompt` (MCP) or the `-p` brief (CLI).
+Do not send raw file paths, secrets, or full file contents to a provider.
+
 ## Choose a backend (do this once, before submitting)
 
 1. **MCP tool (preferred).** If a compatible `generate-image` MCP tool is

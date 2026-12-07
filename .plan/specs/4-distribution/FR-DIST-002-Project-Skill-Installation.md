@@ -43,6 +43,7 @@
 ### Requirement: Prefer MCP and bootstrap the CLI only when needed
 
 + When the host activates the skill for image generation, the instructions SHALL tell it to use a compatible Image Generator `generate-image` tool if available in the active project context. It SHALL supply the required project-relative `output_path` under [FR-MCP-001](../2-mcp/FR-MCP-001-Tool-Discovery-and-Invocation.md). An installed binary or a client configuration file alone does not make an MCP tool available.
++ The instructions SHALL tell the caller to analyze the project's own visual styling before generating — theme colors and design tokens, typography, component styles, icon style, and intended placement — and pass those details in the brief, because the embedded agent cannot read the project. The instructions SHALL NOT direct the caller to send raw file paths, secrets, or full file contents to a provider.
 - If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, check for Cargo and run `cargo install <approved-published-package> --locked` subject to host permissions and required user approval. The released skill SHALL use the actual package name from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
 + If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, check for Cargo and run `cargo install image-generator-mcp --locked` subject to host permissions and required user approval. The released skill SHALL use the actual package name `image-generator-mcp` from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
 + If both the CLI and Cargo are unavailable, or Cargo installation fails or is denied, the skill SHALL stop and surface a warning with the relevant next step. Missing Cargo guidance SHALL recommend installing Cargo or configuring the MCP tool; it SHALL NOT attempt to install Cargo itself. Missing host permissions SHALL NOT be bypassed. After any generation has been submitted, an error or unknown outcome SHALL be reported without automatically trying another backend.
@@ -52,6 +53,13 @@
 + GIVEN the host exposes the compatible `generate-image` tool for the current project
 + WHEN the skill handles a request with an authorized destination
 + THEN it invokes that tool without probing for or installing the CLI
+
+#### Scenario: Fold project styling into the brief
+
++ GIVEN the embedded agent cannot read the project and the caller has access to the project's theme, colors, typography, and component styles
++ WHEN the skill prepares a generation request
++ THEN it instructs the caller to analyze those styling details and include them in the brief
++ AND it does not instruct the caller to send raw file paths, secrets, or full file contents to a provider
 
 #### Scenario: Use an existing CLI without Cargo
 
