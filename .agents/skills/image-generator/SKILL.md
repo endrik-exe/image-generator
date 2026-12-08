@@ -1,5 +1,6 @@
 ---
 name: image-generator
+version: __VERSION__
 description: Generate frontend image assets (illustrations, hero images, icons, empty-state graphics, backgrounds) and save them into the current project. Prefer the compatible `generate-image` MCP tool when available; otherwise use the `image-generator` CLI, installing it with Cargo only when needed.
 ---
 

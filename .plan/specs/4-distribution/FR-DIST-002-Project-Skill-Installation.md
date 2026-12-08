@@ -11,8 +11,9 @@
 
 ### Requirement: Install only the bundled project skill
 
-+ `image-generator --add-skill` SHALL install the bundled `SKILL.md` at `.agents/skills/image-generator/SKILL.md`, relative to the startup working directory. The file SHALL have valid Agent Skills frontmatter with `name: image-generator` and a nonempty description. Create missing parent directories without following symlinks, junctions, or other reparse points. Do not search for a repository root, write to user-global locations, modify other skills, or register MCP.
-+ The installer SHALL use atomic no-clobber publication. If identical bundled content is already installed, report that the skill is already installed and exit zero. If the target contains different content, is unsafe, or cannot be written, preserve existing content, exit nonzero, and report the failure. Do not report success for a partial file.
++ `image-generator --add-skill` SHALL install the bundled `SKILL.md` at `.agents/skills/image-generator/SKILL.md`, relative to the startup working directory. The file SHALL have valid Agent Skills frontmatter with `name: image-generator`, a `version` field matching the executable's version, and a nonempty description. Create missing parent directories without following symlinks, junctions, or other reparse points. Do not search for a repository root, write to user-global locations, modify other skills, or register MCP.
++ The installer SHALL use atomic publication. If identical bundled content is already installed, report that the skill is already installed and exit zero. If the target contains different content, is unsafe, or cannot be written, preserve existing content, exit nonzero, and report the failure. Do not report success for a partial file.
++ The installer SHALL be version-aware. If an existing `SKILL.md` carries a valid `version` lower than the executable's version, the installer SHALL atomically replace it and report the upgrade. If the existing version is equal or higher, or the file has no parseable version, the installer SHALL preserve it and report a conflict. A newer installed version SHALL NOT be downgraded.
 + Installation SHALL complete offline without running Cargo, loading OpenRouter settings or credentials, starting MCP, or sending any request to a provider. Report the installed path on success. Installation does not grant the skill tool permissions or activate it in the host.
 
 #### Scenario: Add the skill from an unconfigured project
@@ -33,6 +34,18 @@
 + GIVEN the target `SKILL.md` exists with different content
 + WHEN the user runs `image-generator --add-skill`
 + THEN the CLI reports the conflict with a nonzero exit and leaves the file unchanged
+
+#### Scenario: Upgrade an older installed skill
+
++ GIVEN the installed `SKILL.md` has a valid `version` lower than the executable's version
++ WHEN the user runs `image-generator --add-skill`
++ THEN the CLI atomically replaces it with the bundled content and reports the upgrade
+
+#### Scenario: Preserve a newer installed skill
+
++ GIVEN the installed `SKILL.md` has a valid `version` higher than the executable's version
++ WHEN the user runs `image-generator --add-skill`
++ THEN the CLI reports the conflict with a nonzero exit and leaves the newer file unchanged
 
 #### Scenario: Reject an unsafe target
 

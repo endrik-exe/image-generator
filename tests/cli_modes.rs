@@ -67,6 +67,10 @@ fn add_skill_installs_offline() {
     let content = std::fs::read_to_string(&skill).unwrap();
     assert!(content.contains("name: image-generator"));
     assert!(content.contains("generate-image"));
+    assert!(
+        content.contains(&format!("version: {}", env!("CARGO_PKG_VERSION"))),
+        "expected version field to match the executable version"
+    );
 }
 
 #[test]
@@ -121,6 +125,39 @@ fn add_skill_preserves_customized_file() {
         std::fs::read_to_string(&skill).unwrap(),
         "customized content"
     );
+}
+
+#[test]
+fn add_skill_upgrades_older_version() {
+    let exe = binary_path();
+    let tmp = tempfile::tempdir().unwrap();
+
+    // Seed an older-version skill with a valid frontmatter.
+    let skill = tmp.path().join(".agents/skills/image-generator/SKILL.md");
+    std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
+    std::fs::write(
+        &skill,
+        "---\nname: image-generator\nversion: 0.0.1\ndescription: old\n---\nold body",
+    )
+    .unwrap();
+
+    let output = Command::new(&exe)
+        .arg("--add-skill")
+        .current_dir(tmp.path())
+        .env_remove("OPENROUTER_API_KEY")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("upgraded skill"));
+
+    let content = std::fs::read_to_string(&skill).unwrap();
+    assert!(content.contains(&format!("version: {}", env!("CARGO_PKG_VERSION"))));
+    assert!(!content.contains("old body"));
 }
 
 #[test]

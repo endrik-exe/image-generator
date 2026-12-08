@@ -97,6 +97,15 @@ pub fn run_add_skill() -> Result<()> {
             println!("skill already installed at {}", path.display());
             Ok(())
         }
+        Ok(skill::SkillInstallOutcome::Upgraded { path, from, to }) => {
+            println!(
+                "upgraded skill at {} from {} to {}",
+                path.display(),
+                from,
+                to
+            );
+            Ok(())
+        }
         Err(e) => Err(anyhow::anyhow!(e.to_string())),
     }
 }

@@ -8,11 +8,12 @@
 | Status | MCP baseline approved by the project owner on 2026-12-06 |
 | Sources | Project owner's brief and follow-up decisions |
 | Revision 0.2 | 2026-12-07 — standalone CLI generation, directory-aware placement, and crates.io distribution requested by the project owner |
-| Current revision | 0.6 — 2026-12-07; caller-supplied project styling and v0.1.1 release |
+| Current revision | 0.7 — 2026-12-08; version-aware skill installation |
 | Revision 0.3 approval | Approved by the project owner on 2026-12-07 for implementation across all four follow-on sprints. Publication and live provider calls still require separate approval. |
 | Revision 0.4 | 2026-12-07 — agent-driven output placement: the embedded agent proposes the project-relative output path through the private tool's `output` argument; Rust validates and confines it. The private tool is renamed `generate_image`. |
 | Revision 0.5 | 2026-12-07 — crates.io release: the package is renamed to `image-generator-mcp` (the executable stays `image-generator`) and published as v0.1.0 at https://crates.io/crates/image-generator-mcp. |
 | Revision 0.6 | 2026-12-07 — the bundled skill instructs the caller to analyze the project's own styling (theme, colors, typography, component styles) and pass it in the brief, because the embedded agent cannot read the project. Version bumped to 0.1.1 for the next release. |
+| Revision 0.7 | 2026-12-08 — the bundled skill carries a `version` field matching the executable, and `--add-skill` overwrites an installed skill only when the installed version is lower than the executable's version. |
 
 ## 1. Purpose and scope
 
@@ -88,7 +89,8 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 
 ### FR-DIST-002 — Project Skill Installation
 
-+ `image-generator --add-skill` SHALL install the bundled Agent Skill at `.agents/skills/image-generator/SKILL.md` under the current working directory. Installation SHALL work offline without Cargo or OpenRouter credentials and SHALL NOT configure or start MCP, install dependencies, or replace a different existing skill file.
++ `image-generator --add-skill` SHALL install the bundled Agent Skill at `.agents/skills/image-generator/SKILL.md` under the current working directory. The skill SHALL carry a `version` field matching the executable's version. Installation SHALL work offline without Cargo or OpenRouter credentials and SHALL NOT configure or start MCP, install dependencies, or replace a different existing skill file.
++ `--add-skill` SHALL overwrite an installed skill when the installed `version` is lower than the executable's version, and SHALL preserve it (reporting a conflict) when the installed version is equal or higher or unparseable.
 + The installed skill SHALL prefer a compatible `generate-image` MCP tool available to its host. If unavailable before generation is submitted, it SHALL use the `image-generator` CLI. If that CLI is missing, the skill SHALL instruct its host to install the approved published crate with `cargo install` and then verify the executable before invoking it, subject to the host's tool and approval rules.
 + The installed skill SHALL instruct the caller to analyze the project's own visual styling — theme colors and design tokens, typography, component styles, icon style, and intended placement — and pass those details in the brief, because the embedded agent cannot read the project. The skill SHALL NOT send raw file paths, secrets, or full file contents to a provider.
 + If the CLI is missing and Cargo is unavailable, the skill SHALL stop and warn the user how to install Cargo or configure MCP. It SHALL NOT retry through another backend after a generation submission fails or has an unknown outcome.
