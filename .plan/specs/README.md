@@ -1,6 +1,6 @@
 # Image Generator MCP Specification Set
 
-These execution contracts derive from the [PRD](../prd.md). The registry has ten current IDs and no retired IDs. Existing IDs remain unchanged.
+These execution contracts derive from the [PRD](../prd.md). The registry has eleven current IDs and no retired IDs. Existing IDs remain unchanged.
 
 | Area | ID | Execution specification |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ These execution contracts derive from the [PRD](../prd.md). The registry has ten
 | `3-image-generation/` | `FR-IMG-003` | [Workspace Output and Reporting](3-image-generation/FR-IMG-003-Workspace-Output-and-Reporting.md) |
 | `4-distribution/` | `FR-DIST-001` | [Cargo Installation](4-distribution/FR-DIST-001-Cargo-Installation.md) |
 | `4-distribution/` | `FR-DIST-002` | [Project Skill Installation](4-distribution/FR-DIST-002-Project-Skill-Installation.md) |
+| `4-distribution/` | `FR-DIST-003` | [npm Installation](4-distribution/FR-DIST-003-npm-Installation.md) |
 
 ## Specification lifecycle
 

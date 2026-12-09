@@ -11,7 +11,7 @@ Start here when locating or placing planning documents.
 | [specs/1-cli/](specs/1-cli/) | Command modes, configuration, standalone generation, and directory-aware placement (`FR-CLI-001`–`FR-CLI-004`). |
 | [specs/2-mcp/](specs/2-mcp/) | MCP tool discovery and invocation (`FR-MCP-001`). |
 | [specs/3-image-generation/](specs/3-image-generation/) | Agent delegation, OpenRouter rendering, and workspace output (`FR-IMG-001`–`FR-IMG-003`). |
-| [specs/4-distribution/](specs/4-distribution/) | crates.io release, Cargo installation, and project skill installation (`FR-DIST-001`–`FR-DIST-002`). |
+| [specs/4-distribution/](specs/4-distribution/) | crates.io release, Cargo installation, npm installation, and project skill installation (`FR-DIST-001`–`FR-DIST-003`). |
 
 Companion documents: [agent instructions](../AGENTS.md) and [architecture](../ARCHITECTURE.md).
 

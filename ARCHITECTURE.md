@@ -48,6 +48,7 @@ flowchart LR
 | [RMCP](https://github.com/modelcontextprotocol/rust-sdk) | Use the official Rust SDK server and [stdio transport](https://docs.rs/rmcp/latest/rmcp/transport/io/fn.stdio.html) with `transport-io`. No Streamable HTTP server dependencies. |
 | [Rig](https://www.rig.rs/docs) | Use the [OpenRouter provider](https://docs.rs/rig/latest/rig/providers/openrouter/index.html) for the tool-enabled thinking model. Keep the private `generate_image` tool shared across both modes. Proposed default: [`deepseek/deepseek-v4.1-flash-1017`](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017), subject to tool-delegation verification. |
 | Tokio and an HTTPS client | Use Tokio for the stdio runtime. Use a dedicated client (proposed `reqwest`) for the [OpenRouter Images API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), not image-producing chat completions. Select compatible crate versions during implementation. |
+| [cargo-npm](https://github.com/abemedia/cargo-npm) | Use for npm distribution: it generates a main package plus per-platform packages (no postinstall scripts) from the compiled binaries. Configured via `[package.metadata.npm]` in `Cargo.toml`; built and published by the `publish-npm` workflow. |
 
 ## Configuration and startup
 

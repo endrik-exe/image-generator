@@ -1,6 +1,9 @@
 # Rust build output
 /target
 
+# cargo-npm generated packages
+/npm
+
 # IDE files
 .idea/
 *.iml

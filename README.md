@@ -16,6 +16,18 @@ image bytes over the protocol or in logs.
 
 ## Install
 
+### npm (recommended)
+
+```sh
+npm install -g image-generator-mcp
+```
+
+This installs the `image-generator` executable on your `PATH` without needing
+Rust or Cargo. The package ships prebuilt binaries for Windows, Linux, and
+macOS (x64 and arm64); npm selects the one matching your platform.
+
+### Cargo
+
 ```sh
 cargo install image-generator-mcp --locked
 ```

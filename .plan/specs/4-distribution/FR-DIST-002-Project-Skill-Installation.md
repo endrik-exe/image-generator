@@ -58,8 +58,10 @@
 + When the host activates the skill for image generation, the instructions SHALL tell it to use a compatible Image Generator `generate-image` tool if available in the active project context. It SHALL supply the required project-relative `output_path` under [FR-MCP-001](../2-mcp/FR-MCP-001-Tool-Discovery-and-Invocation.md). An installed binary or a client configuration file alone does not make an MCP tool available.
 + The instructions SHALL tell the caller to analyze the project's own visual styling before generating — theme colors and design tokens, typography, component styles, icon style, and intended placement — and pass those details in the brief, because the embedded agent cannot read the project. The instructions SHALL NOT direct the caller to send raw file paths, secrets, or full file contents to a provider.
 - If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, check for Cargo and run `cargo install <approved-published-package> --locked` subject to host permissions and required user approval. The released skill SHALL use the actual package name from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
-+ If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, check for Cargo and run `cargo install image-generator-mcp --locked` subject to host permissions and required user approval. The released skill SHALL use the actual package name `image-generator-mcp` from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
-+ If both the CLI and Cargo are unavailable, or Cargo installation fails or is denied, the skill SHALL stop and surface a warning with the relevant next step. Missing Cargo guidance SHALL recommend installing Cargo or configuring the MCP tool; it SHALL NOT attempt to install Cargo itself. Missing host permissions SHALL NOT be bypassed. After any generation has been submitted, an error or unknown outcome SHALL be reported without automatically trying another backend.
+- If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, check for Cargo and run `cargo install image-generator-mcp --locked` subject to host permissions and required user approval. The released skill SHALL use the actual package name `image-generator-mcp` from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
++ If the tool is unavailable before submission, the instructions SHALL tell the host to use the trusted `image-generator` executable with `-p`, the current project root, and authorized placement per [FR-CLI-003](../1-cli/FR-CLI-003-Standalone-Generation.md) and [FR-CLI-004](../1-cli/FR-CLI-004-Directory-Aware-Placement.md). If the executable is missing, prefer `npm install -g image-generator-mcp` and fall back to `cargo install image-generator-mcp --locked` only when npm is unavailable, subject to host permissions and required user approval. The released skill SHALL use the actual package name `image-generator-mcp` from [FR-DIST-001](FR-DIST-001-Cargo-Installation.md) and [FR-DIST-003](FR-DIST-003-npm-Installation.md), not a placeholder, unrelated package, or prompt-derived command. Verify the installed executable is usable, using the npm global bin directory or Cargo's configured bin location if it is not on `PATH`, before generation. Do not modify the user's shell configuration.
+- If both the CLI and Cargo are unavailable, or Cargo installation fails or is denied, the skill SHALL stop and surface a warning with the relevant next step. Missing Cargo guidance SHALL recommend installing Cargo or configuring the MCP tool; it SHALL NOT attempt to install Cargo itself. Missing host permissions SHALL NOT be bypassed. After any generation has been submitted, an error or unknown outcome SHALL be reported without automatically trying another backend.
++ If both the CLI, npm, and Cargo are unavailable, or installation fails or is denied, the skill SHALL stop and surface a warning with the relevant next step. Missing toolchain guidance SHALL recommend installing npm or Cargo, or configuring the MCP tool; it SHALL NOT attempt to install npm or Cargo itself. Missing host permissions SHALL NOT be bypassed. After any generation has been submitted, an error or unknown outcome SHALL be reported without automatically trying another backend.
 
 #### Scenario: Use the available MCP tool
 
@@ -82,15 +84,21 @@
 
 #### Scenario: Install the missing CLI before generation
 
-+ GIVEN the MCP tool and CLI are unavailable but Cargo is available, the package has been published, and the host permits installation
+- GIVEN the MCP tool and CLI are unavailable but Cargo is available, the package has been published, and the host permits installation
+- WHEN the skill handles a valid generation request
+- THEN it installs only the approved crate, verifies the executable, and invokes one-shot CLI generation
++ GIVEN the MCP tool and CLI are unavailable but npm is available, the package has been published, and the host permits installation
 + WHEN the skill handles a valid generation request
-+ THEN it installs only the approved crate, verifies the executable, and invokes one-shot CLI generation
++ THEN it installs only the approved npm package, verifies the executable, and invokes one-shot CLI generation
 
 #### Scenario: Warn when no backend can be bootstrapped
 
-+ GIVEN the MCP tool, CLI, and Cargo are unavailable
+- GIVEN the MCP tool, CLI, and Cargo are unavailable
+- WHEN the skill handles a generation request
+- THEN it stops and warns the user to install Cargo or configure MCP without attempting generation
++ GIVEN the MCP tool, CLI, npm, and Cargo are unavailable
 + WHEN the skill handles a generation request
-+ THEN it stops and warns the user to install Cargo or configure MCP without attempting generation
++ THEN it stops and warns the user to install npm or Cargo, or configure MCP, without attempting generation
 
 #### Scenario: Do not retry a submitted render through another backend
 

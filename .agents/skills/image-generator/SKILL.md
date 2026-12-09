@@ -1,7 +1,7 @@
 ---
 name: image-generator
 version: __VERSION__
-description: Generate frontend image assets (illustrations, hero images, icons, empty-state graphics, backgrounds) and save them into the current project. Prefer the compatible `generate-image` MCP tool when available; otherwise use the `image-generator` CLI, installing it with Cargo only when needed.
+description: Generate frontend image assets (illustrations, hero images, icons, empty-state graphics, backgrounds) and save them into the current project. Prefer the compatible `generate-image` MCP tool when available; otherwise use the `image-generator` CLI, installing it with npm (or Cargo) only when needed.
 ---
 
 # Image Generator
@@ -41,21 +41,27 @@ Do not send raw file paths, secrets, or full file contents to a provider.
    `--output-dir` to let the CLI's embedded agent propose the project-relative
    output path itself (for example, `assets/bird.webp`).
 
-3. **Bootstrap the CLI (only if missing).** If the CLI is not on `PATH`, check
-   for Cargo and, subject to host permissions and required user approval, run:
+3. **Bootstrap the CLI (only if missing).** If the CLI is not on `PATH`,
+   prefer npm and, subject to host permissions and required user approval, run:
+
+   ```sh
+   npm install -g image-generator-mcp
+   ```
+
+   If npm is unavailable, check for Cargo and run:
 
    ```sh
    cargo install image-generator-mcp --locked
    ```
 
-   Then verify the executable is usable (check Cargo's bin directory if it is
-   not on `PATH`) before invoking it. Do not modify the user's shell
-   configuration.
+   Then verify the executable is usable (check the npm global bin directory or
+   Cargo's bin directory if it is not on `PATH`) before invoking it. Do not
+   modify the user's shell configuration.
 
-4. **Stop if no backend can be bootstrapped.** If the MCP tool, the CLI, and
-   Cargo are all unavailable (or Cargo installation fails or is denied), stop
-   and warn the user to install Cargo or configure the MCP tool. Do not attempt
-   to install Cargo yourself.
+4. **Stop if no backend can be bootstrapped.** If the MCP tool, the CLI, npm,
+   and Cargo are all unavailable (or installation fails or is denied), stop and
+   warn the user to install npm or Cargo, or configure the MCP tool. Do not
+   attempt to install npm or Cargo yourself.
 
 ## Rules
 

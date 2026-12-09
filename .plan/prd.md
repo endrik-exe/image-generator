@@ -8,18 +8,19 @@
 | Status | MCP baseline approved by the project owner on 2026-12-06 |
 | Sources | Project owner's brief and follow-up decisions |
 | Revision 0.2 | 2026-12-07 — standalone CLI generation, directory-aware placement, and crates.io distribution requested by the project owner |
-| Current revision | 0.7 — 2026-12-08; version-aware skill installation |
+| Current revision | 0.8 — 2026-12-09; npm distribution |
 | Revision 0.3 approval | Approved by the project owner on 2026-12-07 for implementation across all four follow-on sprints. Publication and live provider calls still require separate approval. |
 | Revision 0.4 | 2026-12-07 — agent-driven output placement: the embedded agent proposes the project-relative output path through the private tool's `output` argument; Rust validates and confines it. The private tool is renamed `generate_image`. |
 | Revision 0.5 | 2026-12-07 — crates.io release: the package is renamed to `image-generator-mcp` (the executable stays `image-generator`) and published as v0.1.0 at https://crates.io/crates/image-generator-mcp. |
 | Revision 0.6 | 2026-12-07 — the bundled skill instructs the caller to analyze the project's own styling (theme, colors, typography, component styles) and pass it in the brief, because the embedded agent cannot read the project. Version bumped to 0.1.1 for the next release. |
 | Revision 0.7 | 2026-12-08 — the bundled skill carries a `version` field matching the executable, and `--add-skill` overwrites an installed skill only when the installed version is lower than the executable's version. |
+| Revision 0.8 | 2026-12-09 — npm distribution: the executable is also published as `image-generator-mcp` on npm with prebuilt binaries for Windows, Linux, and macOS (x64 and arm64), installed with `npm install -g image-generator-mcp`. |
 
 ## 1. Purpose and scope
 
 A developer or IDE agent can describe a frontend asset and receive one usable file in a local project. The same Rust binary supports direct CLI generation and a stdio MCP server. Both use the embedded Rig agent and a shared renderer and publisher; neither requires a separate prompt-enhancement subagent or download step.
 
-**In scope:** Interactive OpenRouter configuration, `-p` one-shot generation with a selected project root and directory-aware placement, the existing stdio MCP tool with a required project-relative destination, distribution through crates.io, and a project-local Agent Skill installer.
+**In scope:** Interactive OpenRouter configuration, `-p` one-shot generation with a selected project root and directory-aware placement, the existing stdio MCP tool with a required project-relative destination, distribution through crates.io and npm, and a project-local Agent Skill installer.
 
 **Out of scope:** HTTP MCP transport and `--http`, remote filesystem writes, client-selected project roots per MCP call, workspace discovery through MCP, arbitrary filesystem tools, image editing from source files, batch output, and application code changes. CLI selection of a local project root does not change MCP's fixed startup root. Outbound HTTPS to OpenRouter is a provider connection, not an MCP transport.
 
@@ -95,6 +96,13 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 + The installed skill SHALL instruct the caller to analyze the project's own visual styling — theme colors and design tokens, typography, component styles, icon style, and intended placement — and pass those details in the brief, because the embedded agent cannot read the project. The skill SHALL NOT send raw file paths, secrets, or full file contents to a provider.
 + If the CLI is missing and Cargo is unavailable, the skill SHALL stop and warn the user how to install Cargo or configure MCP. It SHALL NOT retry through another backend after a generation submission fails or has an unknown outcome.
 
+### FR-DIST-003 — npm Installation
+
++ The release SHALL also be distributed on npm under the package name `image-generator-mcp`, installed with `npm install -g image-generator-mcp`, providing the `image-generator` executable without requiring Rust or Cargo.
++ The npm package SHALL ship prebuilt binaries for Windows, Linux, and macOS, covering x64 and arm64. npm SHALL select the platform package matching the user's OS and CPU; the main package SHALL expose a Node.js shim that runs the selected binary and forwards arguments, stdio, and the exit code.
++ The npm package SHALL be built and published from the same reviewed source and version as the crates.io release, without postinstall scripts, and SHALL NOT embed secrets or private project data.
++ The bundled skill SHALL prefer `npm install -g image-generator-mcp` over `cargo install` when bootstrapping a missing CLI, falling back to Cargo only when npm is unavailable.
+
 ## 3. Nonfunctional requirements
 
 | Concern | Requirement |
@@ -111,7 +119,8 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 3. Offline fixtures cover input limits, model precedence, bounded delegation and retries, unsupported provider options, invalid image data, missing credentials, no-clobber behavior, and paths that try to escape the root.
 4. Standalone CLI generates without MCP from the default or selected project. Verify flag precedence, exact missing directory creation, selection of an existing folder, and no-match failure without an Images API call or a workspace write.
 5. Installation from the released crates.io package provides `image-generator`. Verify the installed binary outside the checkout, including one-shot generation and stdio MCP discovery.
-6. A clean project can install the bundled skill offline. Verify the skill's MCP-first, CLI fallback, Cargo bootstrap, and missing-Cargo warning paths without real generation or a real Cargo installation during tests.
+6. A clean project can install the bundled skill offline. Verify the skill's MCP-first, CLI fallback, npm/Cargo bootstrap, and missing-toolchain warning paths without real generation or a real installation during tests.
+7. Installation from the released npm package provides `image-generator` on Windows, Linux, and macOS (x64 and arm64) without Rust or Cargo. Verify the installed binary outside the checkout, including one-shot generation and stdio MCP discovery.
 
 ## 5. Implementation decisions and assumptions
 
@@ -120,3 +129,4 @@ A developer or IDE agent can describe a frontend asset and receive one usable fi
 - The MCP client/launcher must start the binary in the intended project directory. The server does not infer a root from the executable location or from MCP client root announcements.
 - Model and provider capabilities change. The public tool schema does not guarantee that every OpenRouter model accepts every `size` or `quality` value.
 - The crate is published on crates.io as `image-generator-mcp` v0.1.0 at https://crates.io/crates/image-generator-mcp, providing the `image-generator` executable. `image-generator` was already taken on crates.io by an unrelated project, so the package name differs from the executable name.
+- The executable is also published on npm as `image-generator-mcp` using [cargo-npm](https://github.com/abemedia/cargo-npm), which generates a main package plus per-platform packages (no postinstall scripts). Prebuilt binaries cover Windows, Linux, and macOS on x64 and arm64.
